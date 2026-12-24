@@ -852,7 +852,7 @@ public final class Main extends Application {
             // 清理失败不影响使用
         }
         // 每天查一次新版本：后台线程，有新版才弹，检查失败一律不打扰；自动化截图时不查
-        if (!automation) {
+        if (!automation && !Boolean.getBoolean("taskflow.preview.checkUpdate")) {
             try {
                 com.taskflow.update.UpdateUI.startBackground(stage, paths.root());
             } catch (Throwable ignore) {
@@ -923,6 +923,12 @@ public final class Main extends Application {
                     javafx.util.Duration.millis(1400));
             pt.setOnFinished(e -> root.previewClickNav(clickNav.trim()));
             pt.play();
+        }
+
+        // 仅自动化预览用：直接弹「检查更新」的结果，验证帮助菜单里那一项的通路（同一个入口）
+        if (Boolean.getBoolean("taskflow.preview.checkUpdate")) {
+            javafx.application.Platform.runLater(
+                    () -> com.taskflow.update.UpdateUI.checkManually(stage, paths.root()));
         }
 
         // 仅自动化预览用：把「帮助」下拉弹出来，供整屏截图
