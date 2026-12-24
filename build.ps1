@@ -83,6 +83,12 @@ Remove-SafeDir $Dist 'dist'
     --java-options '-Dfile.encoding=UTF-8' --java-options '-Xmx384m'
 if ($LASTEXITCODE -ne 0) { throw 'jpackage failed' }
 
+# 许可证随包走：jpackage 的 --license-file 只对安装包（exe/msi）生效，app-image 会直接报错，
+# 所以这里是打包后手工放进根目录。绿色版用户解压就能看到这两个文件。
+$distApp = Join-Path $Dist 'TaskFlow'
+Copy-Item -LiteralPath (Join-Path $Root 'LICENSE') -Destination (Join-Path $distApp 'LICENSE.txt') -Force
+Copy-Item -LiteralPath (Join-Path $Root 'NOTICE') -Destination (Join-Path $distApp 'NOTICE.txt') -Force
+
 # 更新包：根目录直接是 app-image 的内容（TaskFlow.exe / app / runtime），
 # 客户端下载后解压即可整体替换目录。别打成 "TaskFlow\xxx" 套一层，替换脚本按根判断。
 $Zip = Join-Path $Dist "TaskFlow-$Version-win-x64.zip"
@@ -102,8 +108,12 @@ Write-Host "SHA256 $hash"
 # notes 必须单行：Properties 格式里值不能跨行，换行会被当成新条目。
 $upd = Join-Path $Root 'update.txt'
 $notesLine = ($Notes -replace "`r?`n", ' / ') -replace '=', '-'
+# 发布时间：客户端的"发现新版本"里直接显示这个，用户据此判断要不要现在装。
+# 用 ISO 格式带时区，客户端会转成本机时区显示。
+$dateLine = (Get-Date).ToString('yyyy-MM-ddTHH:mm:sszzz')
 $lines = @(
     "version=$Version",
+    "date=$dateLine",
     "size=$((Get-Item -LiteralPath $Zip).Length)",
     "sha256=$hash",
     "url=https://github.com/wutao-xia/TaskFlow/releases/download/v$Version/TaskFlow-$Version-win-x64.zip",

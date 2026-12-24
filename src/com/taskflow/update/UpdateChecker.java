@@ -79,8 +79,35 @@ public final class UpdateChecker {
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
 
-    /** 一个新版本。size 只用于进度条估算，拿不到就是 0。 */
-    public record Release(String version, String notes, String url, long size) {
+    /**
+     * 一个新版本。
+     *
+     * <p>size 只用于进度条估算，拿不到就是 0；{@code published} 是这版的发布时间
+     * （清单里写 {@code date=}，兜底走 API 时用 published_at），拿不到就是空串——
+     * 用户看到一个"什么时候发的"比只看到版本号更能判断要不要现在装。
+     */
+    public record Release(String version, String notes, String url, long size, String published) {
+
+        /** 发布时间的展示形态：2026-12-25 00:30（UTC+8）；解析不了就原样返回。 */
+        public String publishedText() {
+            if (published == null || published.isBlank()) {
+                return "";
+            }
+            String s = published.trim();
+            try {
+                java.time.OffsetDateTime t;
+                if (s.endsWith("Z")) {
+                    t = java.time.OffsetDateTime.parse(s.replace("Z", "+00:00"));
+                } else {
+                    t = java.time.OffsetDateTime.parse(s);
+                }
+                return t.atZoneSameInstant(java.time.ZoneId.systemDefault())
+                        .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+            } catch (Exception ignore) {
+                // 清单里人手写的 "2026-12-25 00:30" 这种也能直接用
+                return s.replace('T', ' ').replace("Z", "");
+            }
+        }
     }
 
     private UpdateChecker() {
@@ -212,7 +239,8 @@ public final class UpdateChecker {
         } catch (NumberFormatException ignore) {
             size = 0;
         }
-        return new Release(ver, p.getProperty("notes", ""), url, size);
+        return new Release(ver, p.getProperty("notes", ""), url, size,
+                p.getProperty("date", ""));
     }
 
     /** 下载安装包到临时文件，返回路径。取消时抛 CancellationException。阻塞方法。 */
@@ -305,7 +333,8 @@ public final class UpdateChecker {
                 size = 0;
             }
         }
-        return new Release(ver, notes == null ? "" : notes, url, size);
+        return new Release(ver, notes == null ? "" : notes, url, size,
+                jsonString(json, "published_at"));
     }
 
     /** 取 "key":"value" 的 value，处理常见 JSON 转义。找不到返回 null。 */

@@ -280,3 +280,16 @@ cd E:\TaskFlow
 10. **Dialog 里放自定义面板必须显式加载数据** —— 面板构造时是空状态，忘了调 `show(id)` 就会弹出一个空白窗口。
 
 11. **窗口尺寸必须小于屏幕工作区** —— 最初写死 `new Scene(root, 1560, 900)`，而屏幕可用区只有 1536×816，标题栏被顶到屏幕外，表现为"没有最小化/还原/关闭按钮、也拖不动"。任何写死尺寸都要和 `Screen.getVisualBounds()` 取小。
+
+## 七、许可与联网说明
+
+**许可：Apache License 2.0。** 你可以自由使用、修改、再分发，商用也行；保留版权与许可声明、改过的文件注明改动即可。全文见仓库根 [`LICENSE`](LICENSE)。
+
+随包的第三方组件及其许可写在 [`NOTICE`](NOTICE)：JavaFX / OpenJDK（GPLv2 + Classpath Exception，CE 允许闭源程序使用，不影响本项目的 Apache-2.0 授权）、Xerial sqlite-jdbc（Apache-2.0）、SQLite（Public Domain）。这两个文件在构建时会自动复制到程序目录（`LICENSE.txt` / `NOTICE.txt`）。
+
+**联网说明：任务数据不外传。** 只有两个动作会发起网络请求：
+
+1. 检查更新 —— 依次读 `raw.githubusercontent.com` → `gh-proxy.com`（反代）→ `cdn.jsdelivr.net` 等镜像上的 `update.txt` 版本清单，拿版本号、发布时间、包大小、更新说明；
+2. 下载新版 —— 从 `github.com` 的 Releases 取安装包。
+
+除此之外只在用户主动点击仓库/反馈链接时打开浏览器。没有埋点、没有遥测、没有账号上报。

@@ -120,6 +120,21 @@ public final class UpdateUI {
         t.start();
     }
 
+    /**
+     * 仅自动化预览用：拿一个假版本走一遍「发现新版本」弹窗，验证它到底显示成什么样。
+     * 真发版前看不见这个框（要等真有机上更新的版本），样式和字段只能靠它验。
+     */
+    public static void previewOffer(Window owner, Path dataDir) {
+        UpdateChecker.Release fake = new UpdateChecker.Release(
+                "0.0.3",
+                "自动更新：启动每天查一次，帮助菜单可手动检查；下载带进度、可取消；"
+                        + "更新后自动核对并接入更新前备份的数据。",
+                "https://example.com/TaskFlow-0.0.3-win-x64.zip",
+                57_900_000L,
+                java.time.OffsetDateTime.now().toString());
+        offer(owner, dataDir, fake, true);
+    }
+
     /** 发现新版本：说清楚改了什么、装完会发生什么，再让用户决定。 */
     private static void offer(Window owner, Path dataDir, UpdateChecker.Release r, boolean fromMenu) {
         String notes = r.notes() == null ? "" : r.notes().trim();
@@ -130,12 +145,33 @@ public final class UpdateUI {
         Dialogs.attach(a);
         a.setTitle("发现新版本");
         a.setHeaderText("V" + UpdateChecker.currentVersion() + "  →  V" + r.version());
+
+        // 用户要能在一屏里判断"这版值不值得现在装"：什么时候发的、多大、改了什么。
+        // 全是 update.txt 里现成的字段，不用再点第二层。
+        StringBuilder body = new StringBuilder();
+        String when = r.publishedText();
+        if (!when.isBlank()) {
+            body.append("发布时间：").append(when).append("\n");
+        }
         long mb = r.size() / (1024 * 1024);
-        a.setContentText((notes.isEmpty() ? "有新版本可用。" : notes)
-                + "\n\n安装包 " + (mb > 0 ? mb + " MB" : "大小未知")
-                + "，下载完成后会自动关闭程序、覆盖安装并重新打开。"
-                + "\n任务数据不在程序目录里，更新不会动它（更新前还会自动备份一份数据库）。");
-        a.getDialogPane().setPrefWidth(620);
+        body.append("安装包：").append(mb > 0 ? mb + " MB" : "大小未知").append("\n");
+        body.append("\n更新内容：\n")
+                .append(notes.isEmpty() ? "（这一版没有写更新说明）" : notes)
+                .append("\n\n装完会怎样：下载完成后程序自动关闭 → 覆盖原目录 → 自动重新打开，不用自己解压拷文件。")
+                .append("\n任务数据在 Documents\\TaskFlow，和程序目录分开放，更新不会动它；")
+                .append("更新前还会先备份一份数据库，万一没接上会自动用这份备份恢复。");
+        // 用自定义 Label 而不是 setContentText：Alert 默认那个文本标签在多行时会被截断
+        // （实测到"装完会怎样"就只剩一行加省略号），整段"数据不会丢"的说明用户根本看不到。
+        javafx.scene.control.Label bodyLabel = new javafx.scene.control.Label(body.toString());
+        bodyLabel.setWrapText(true);
+        bodyLabel.setMaxWidth(580);
+        bodyLabel.setPrefWidth(580);
+        // Alert 的内容区默认按"能省则省"给高度，多行文本会被 ellipsis 截掉尾巴，
+        // 所以这里显式要够高度（否则"数据不会丢"那两句用户看不到）。
+        bodyLabel.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
+        a.getDialogPane().setContent(bodyLabel);
+        a.getDialogPane().setPrefWidth(640);
+        a.getDialogPane().setPrefHeight(380);
         ButtonType now = new ButtonType("立即更新", ButtonBar.ButtonData.OK_DONE);
         ButtonType later = new ButtonType("稍后", ButtonBar.ButtonData.CANCEL_CLOSE);
         a.getButtonTypes().setAll(now, later);

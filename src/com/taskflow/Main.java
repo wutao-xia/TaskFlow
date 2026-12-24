@@ -925,6 +925,12 @@ public final class Main extends Application {
             pt.play();
         }
 
+        // 仅自动化预览用：直接弹「发现新版本」框，验证更新日志/发布时间等字段的呈现
+        if (Boolean.getBoolean("taskflow.preview.offer")) {
+            javafx.application.Platform.runLater(
+                    () -> com.taskflow.update.UpdateUI.previewOffer(stage, paths.root()));
+        }
+
         // 仅自动化预览用：直接弹「检查更新」的结果，验证帮助菜单里那一项的通路（同一个入口）
         if (Boolean.getBoolean("taskflow.preview.checkUpdate")) {
             javafx.application.Platform.runLater(
@@ -1205,8 +1211,6 @@ public final class Main extends Application {
             javafx.application.Platform.runLater(() -> {
                 switch (help) {
                     case "upgrade" -> com.taskflow.ui.AboutWindow.openUpgrade(stage, paths.root());
-                    case "b" -> com.taskflow.ui.AboutWindow.openMulti(stage, true);
-                    case "c" -> com.taskflow.ui.AboutWindow.openMulti(stage, false);
                     case "about" -> com.taskflow.ui.AboutWindow.openAbout(stage);
                     default -> com.taskflow.ui.AboutWindow.openManual(stage, paths.root());
                 }

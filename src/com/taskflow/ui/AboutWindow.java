@@ -33,7 +33,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 关于：版本号、免费升级说明、仓库与多用户版入口，外加一本"功能手册"。
+ * 关于：版本号、免费升级说明、仓库入口，外加一本"功能手册"。
  *
  * <p>功能手册不是写死在代码里的：左边是功能树（组 → 功能），右边显示选中那一条的
  * 入口、截图和说明。内容来自 {@code help/features.md}，优先读数据目录下的同名文件
@@ -58,15 +58,6 @@ public final class AboutWindow {
 
     /** 这个 url 值表示「就地检查更新」，不跳浏览器。 */
     private static final String ACT_CHECK_UPDATE = "update:check";
-
-    /** 多用户联网版（占位地址）。 */
-    public static final String CLOUD_URL = "https://taskflow.example.com/multiuser";
-
-    /** 多用户版 B 端（团队/公司内网部署）占位地址。 */
-    public static final String CLOUD_B_URL = "https://taskflow.example.com/enterprise";
-
-    /** 多用户版 C 端（个人多设备同步）占位地址。 */
-    public static final String CLOUD_C_URL = "https://taskflow.example.com/personal";
 
     /** 新版本发布页：检查更新就跳这里。 */
     public static final String RELEASE_URL = REPO_URL + "/releases";
@@ -112,54 +103,15 @@ public final class AboutWindow {
                         "升级不动数据：任务数据在你的电脑上（默认 Documents\\TaskFlow），"
                                 + "和程序目录分开放，换版本、覆盖安装都不会碰它；更新前还会先备份一份数据库。",
                         "升级前建议先备份：顶栏「备份还原 ▸ 备份」一键备数据库和附件，出问题能原地还原。",
-                        "为什么免费还要做：这就是个自己每天用的任务管理系统，顺手做扎实了。以后的多用户版会有单独的授权方式，"
-                                + "单机版一直免费，不会变成「先用后收费」。",
-                        "版本历史：V0.0.1（2026-12）首个对外版本 —— 任务 / 任务组 / 日历 / 时间线 / 看板 / 今日待办 / "
-                                + "日报年报 / 统计 / 回收站 / 附件中心 / 备份还原 / 人员名单 / 本地账号与个人中心 / 功能手册。"
-                                + "小版本只修 bug，功能版本第二位加一，每次都在下面这个更新日志里写清楚改了什么。"),
+                        "它联网吗：任务数据一个字节都不外传。只有两个动作会联网 —— 检查更新（读版本清单，"
+                                + "域名 raw.githubusercontent.com / gh-proxy.com / cdn.jsdelivr.net 等镜像）与下载新版"
+                                + "（github.com 的 Releases）；另外就是你主动点仓库链接时会打开浏览器。",
+                        "为什么免费还要做：这就是个自己每天用的任务管理系统，顺手做扎实了。"
+                                + "单机版一直免费，不会变成「先用后收费」。"),
                 List.of(
                         new Link("检查新版本", ACT_CHECK_UPDATE),
                         new Link("开源仓库", REPO_URL),
                         new Link("看功能手册", "")));
-        show(stage, page);
-    }
-
-    /** 帮助 ▸ 多用户版（B端 / C端）：说清定位和怎么迁移，链接先占位。 */
-    public static void openMulti(Window owner, boolean b2b) {
-        String title = b2b ? "多用户版（B端）" : "多用户版（C端）";
-        Stage stage = newStage(owner, title, 760, 600);
-        stage.setTitle(title);
-        Node page = b2b
-                ? page(title,
-                        "面向团队/公司：一台服务器，多人同时用，权限按角色分",
-                        List.of(
-                                "和单机版的区别：单机版是本机一个账号、数据只在这台电脑；B端是内网部署一套服务，"
-                                        + "每个人用自己的账号登录，看到的是同一份任务数据。",
-                                "计划里的能力：按部门/项目分权（谁能看、谁能改、谁能删）、操作审计（谁在什么时候改了什么）、"
-                                        + "任务指派与消息提醒、批量导入导出、按人/按组的报表。",
-                                "为什么要等：多用户不是「加个登录框」那么简单 —— 并发写、冲突合并、权限边界、"
-                                        + "数据备份策略都得重做一遍，草率上线比单机版更难用。",
-                                "迁移方式（规划）：单机版的 taskflow.db 可以直接导进 B 端做初始数据，"
-                                        + "人员名单按 xlsx 导入，历史任务和附件都保留。",
-                                "现在能做的准备：把人员名单维护好（只有姓名必填），部门/岗位填起来，"
-                                        + "将来按部门分权时能直接用。"),
-                        List.of(new Link("B端介绍页（占位）", CLOUD_B_URL),
-                                new Link("预约/反馈（占位）", REPO_URL + "/issues")))
-                : page(title,
-                        "面向个人：多台设备同步同一份任务数据",
-                        List.of(
-                                "和单机版的区别：C端把数据放在你自己的云空间（或自建的小服务器），"
-                                        + "家里电脑、公司电脑、笔记本看到的是同一份任务，改完自动同步。",
-                                "计划里的能力：多设备同步、离线可用（联网后合并）、手机端快速记一条、"
-                                        + "换电脑不用拷数据库。",
-                                "隐私口径（规划）：默认端到端加密，服务端拿不到任务内容；也可以完全自建，"
-                                        + "不经过任何第三方。",
-                                "迁移方式（规划）：单机版在「设置 ▸ 备份」导出一份，C 端首次登录时导入即可，"
-                                        + "附件一起带走。",
-                                "现在能做的准备：把数据库放在你会长期保留的位置（默认 Documents\\TaskFlow），"
-                                        + "定期备份，迁移时直接拿最新备份。"),
-                        List.of(new Link("C端介绍页（占位）", CLOUD_C_URL),
-                                new Link("反馈（占位）", REPO_URL + "/issues")));
         show(stage, page);
     }
 
@@ -174,11 +126,14 @@ public final class AboutWindow {
                                 + "用表格记会乱，用在线工具又要连外网、还要被按人头收费。",
                         "怎么做的：JavaFX + SQLite，单文件数据库、离线可用、启动快，不装服务、不要账号体系之外的任何东西。"
                                 + "所有数据都留在本机，程序不联网（除了你点链接的时候）。",
-                        "做给谁：一个人管一摊事的场景 —— 研发、运维、实施、销售、行政、装修、生产都行；一个人扛几摊事也能用。"
-                                + "多人协作请等 B 端多用户版。",
-                                "反馈：功能建议和 bug 都欢迎，走开源仓库的 issue。说清「你当时想干什么、点了哪里、发生了什么」，"
+                        "做给谁：一个人管一摊事的场景 —— 研发、运维、实施、销售、行政、装修、生产都行；一个人扛几摊事也能用。",
+                        "许可：Apache-2.0，你可以自由使用、修改、再分发（保留出处与许可声明即可），仓库根有 LICENSE 全文。"
+                                + "随包的 JavaFX / OpenJDK（GPLv2 + Classpath Exception）、sqlite-jdbc（Apache-2.0）等第三方声明，"
+                                + "在程序目录的 NOTICE.txt 与 LICENSE.txt 里。",
+                        "反馈：功能建议和 bug 都欢迎，走开源仓库的 issue。说清「你当时想干什么、点了哪里、发生了什么」，"
                                 + "比截图更容易定位。"),
                 List.of(new Link("开源仓库", REPO_URL),
+                        new Link("许可全文", REPO_URL + "/blob/main/LICENSE"),
                         new Link("问题反馈", REPO_URL + "/issues"),
                         new Link("更新日志", RELEASE_URL)));
         show(stage, page);
@@ -275,11 +230,10 @@ public final class AboutWindow {
         free.setWrapText(true);
 
         Hyperlink repo = link("开源仓库", REPO_URL);
-        Hyperlink cloud = link("多用户联网版", CLOUD_URL);
         Hyperlink release = new Hyperlink("检查新版本");
         release.setOnAction(e -> com.taskflow.update.UpdateUI.checkManually(
                 Dialogs.ownerWindow(), dataDir));
-        HBox links = new HBox(16, repo, cloud, release);
+        HBox links = new HBox(16, repo, release);
         links.setAlignment(Pos.CENTER_LEFT);
 
         VBox box = new VBox(6, name, ver, free, links);
