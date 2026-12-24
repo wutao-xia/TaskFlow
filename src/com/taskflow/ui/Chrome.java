@@ -71,7 +71,7 @@ public final class Chrome {
         bar.getChildren().addAll(title, layer);
 
         // 标题是居中叠放的，只有两侧都还剩得下才算放得下；
-        // 窄窗时整体隐藏，避免出现「备份还原开发任务台账」这种互相压字
+        // 窄窗时整体隐藏，避免出现「备份还原任务管理系统」这种互相压字
         Runnable fitTitle = () -> {
             double tw = title.prefWidth(-1);
             double edge = bar.getWidth() / 2 - tw / 2;
