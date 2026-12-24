@@ -50,13 +50,20 @@ public final class UpdateChecker {
      * 用户看到的就是"检查更新失败"。所以主路径改成读仓库里的纯文本 update.txt，
      * 由 jsDelivr（多域名轮换）和 raw 分发，都无限流；API 只作最后兜底。
      *
+     * <p>顺序不是随便排的：raw 和 gh-proxy 反代都是"发一版立刻看到一版"，而 jsDelivr 有
+     * 大约 12 小时缓存、只能靠 purge 接口刷新 —— 一旦清单缓存旧了，客户端会拿着旧 size
+     * 去下新包，校验必然失败。所以 jsDelivr 系列只做兜底，放最后。
+     *
+     * <p>gh-proxy 顶在前面还兼了另一件事：国内多数网络连不上 raw.githubusercontent.com，
+     * 反代通常能通，等于给国内用户留了一条不要账号、不要服务器的路。
+     *
      * <p>这几个域名在实测里都会间歇性 TLS 握手失败（手抖式干扰），所以是多个并列 + 顺序重试，
      * 不是"一个主源多个备用"。
      */
     private static final List<String> STATIC_SOURCES = List.of(
-            "https://cdn.jsdelivr.net/gh/" + OWNER + "/" + REPO + "@main/update.txt",
             "https://raw.githubusercontent.com/" + OWNER + "/" + REPO + "/main/update.txt",
             "https://gh-proxy.com/https://raw.githubusercontent.com/" + OWNER + "/" + REPO + "/main/update.txt",
+            "https://cdn.jsdelivr.net/gh/" + OWNER + "/" + REPO + "@main/update.txt",
             "https://fastly.jsdelivr.net/gh/" + OWNER + "/" + REPO + "@main/update.txt",
             "https://gcore.jsdelivr.net/gh/" + OWNER + "/" + REPO + "@main/update.txt");
 
