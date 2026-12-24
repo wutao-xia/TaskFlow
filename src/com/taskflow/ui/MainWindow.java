@@ -510,6 +510,8 @@ public final class MainWindow extends BorderPane {
                 menuItem("多用户版（C端）", () -> AboutWindow.openMulti(winOf(), false)),
                 new SeparatorMenuItem(),
                 menuItem("免费升级", () -> AboutWindow.openUpgrade(winOf(), svc.dataDir())),
+                menuItem("检查更新…", () -> com.taskflow.update.UpdateUI.checkManually(
+                        winOf(), svc.dataDir())),
                 menuItem("关于我们", () -> AboutWindow.openAbout(winOf())));
         navHelp.setOnMouseClicked(e -> {
             if (helpMenu.isShowing()) {

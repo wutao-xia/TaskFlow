@@ -50,11 +50,14 @@ import java.util.Map;
  */
 public final class AboutWindow {
 
-    /** 版本号：只改这里一处，标题栏和关于页都跟着变。 */
-    public static final String VERSION = "0.0.1";
+    /** 版本号：只改这里一处 —— 标题栏、关于页、jpackage 的 --app-version、更新检查全从这里取。 */
+    public static final String VERSION = "0.0.2";
 
-    /** 开源仓库（占位地址，后续换成真实仓库）。 */
-    public static final String REPO_URL = "https://github.com/taskflow-desk/taskflow";
+    /** 开源仓库。 */
+    public static final String REPO_URL = "https://github.com/wutao-xia/TaskFlow";
+
+    /** 这个 url 值表示「就地检查更新」，不跳浏览器。 */
+    private static final String ACT_CHECK_UPDATE = "update:check";
 
     /** 多用户联网版（占位地址）。 */
     public static final String CLOUD_URL = "https://taskflow.example.com/multiuser";
@@ -103,8 +106,11 @@ public final class AboutWindow {
         Node page = page("免费升级",
                 "版本 " + VERSION + "  ·  永久免费：不订阅、不内购、没有广告、没有功能阉割版",
                 List.of(
-                        "怎么升级：下载新版程序，覆盖到原来的目录（或解压到新目录直接把旧目录的数据库拷过去），"
-                                + "启动就是新版本。数据在你自己电脑上（默认 Documents\\TaskFlow），换版本不会动数据。",
+                        "怎么升级：点下面的「检查新版本」。有新版本会自动下载，下载完点「立即安装」——"
+                                + "程序关闭、覆盖原目录、自动重新打开，不用自己解压拷文件。"
+                                + "启动时每天也会自动查一次，有新版才提示。",
+                        "升级不动数据：任务数据在你的电脑上（默认 Documents\\TaskFlow），"
+                                + "和程序目录分开放，换版本、覆盖安装都不会碰它；更新前还会先备份一份数据库。",
                         "升级前建议先备份：顶栏「备份还原 ▸ 备份」一键备数据库和附件，出问题能原地还原。",
                         "为什么免费还要做：这就是个自己每天用的任务管理系统，顺手做扎实了。以后的多用户版会有单独的授权方式，"
                                 + "单机版一直免费，不会变成「先用后收费」。",
@@ -112,7 +118,7 @@ public final class AboutWindow {
                                 + "日报年报 / 统计 / 回收站 / 附件中心 / 备份还原 / 人员名单 / 本地账号与个人中心 / 功能手册。"
                                 + "小版本只修 bug，功能版本第二位加一，每次都在下面这个更新日志里写清楚改了什么。"),
                 List.of(
-                        new Link("检查新版本", RELEASE_URL),
+                        new Link("检查新版本", ACT_CHECK_UPDATE),
                         new Link("开源仓库", REPO_URL),
                         new Link("看功能手册", "")));
         show(stage, page);
@@ -207,7 +213,9 @@ public final class AboutWindow {
                 Button b = new Button(k.title());
                 b.getStyleClass().add("btn-ghost");
                 b.setOnAction(e -> {
-                    if (k.url() == null || k.url().isBlank()) {
+                    if (ACT_CHECK_UPDATE.equals(k.url())) {
+                        com.taskflow.update.UpdateUI.checkManually(Dialogs.ownerWindow(), null);
+                    } else if (k.url() == null || k.url().isBlank()) {
                         openManual(null, null);
                     } else {
                         openUrl(k.url());
@@ -268,7 +276,9 @@ public final class AboutWindow {
 
         Hyperlink repo = link("开源仓库", REPO_URL);
         Hyperlink cloud = link("多用户联网版", CLOUD_URL);
-        Hyperlink release = link("检查新版本", RELEASE_URL);
+        Hyperlink release = new Hyperlink("检查新版本");
+        release.setOnAction(e -> com.taskflow.update.UpdateUI.checkManually(
+                Dialogs.ownerWindow(), dataDir));
         HBox links = new HBox(16, repo, cloud, release);
         links.setAlignment(Pos.CENTER_LEFT);
 

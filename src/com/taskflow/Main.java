@@ -841,6 +841,20 @@ public final class Main extends Application {
         // 后来的那个进程会写 .taskflow.wake 求唤，这边每 1.2 秒看一眼
         startWakeWatcher(stage);
         trace("stage.show");
+        // 上次更新可能留下改名失败的旧目录、没删掉的临时安装包，启动时顺手清掉
+        try {
+            com.taskflow.update.Updater.cleanup(com.taskflow.update.Updater.appDir());
+        } catch (Throwable ignore) {
+            // 清理失败不影响使用
+        }
+        // 每天查一次新版本：后台线程，有新版才弹，检查失败一律不打扰；自动化截图时不查
+        if (!automation) {
+            try {
+                com.taskflow.update.UpdateUI.startBackground(stage, paths.root());
+            } catch (Throwable ignore) {
+                // 更新模块自身出问题不能挡住主流程
+            }
+        }
         trace("size: stage=" + (int) stage.getWidth() + "x" + (int) stage.getHeight()
                 + " scene=" + (int) scene.getWidth() + "x" + (int) scene.getHeight());
         // 页脚亮出「启动 x.xs」，鼠标停上去看这次慢在哪一段
@@ -1209,6 +1223,11 @@ public final class Main extends Application {
     }
 
     public static void main(String[] args) {
+        // 版本号的兜底来源：jpackage 打包后会注入 jpackage.app-version（更权威），
+        // 源码直跑时用这里的常量，更新检查才不会因为"读不到版本"而停摆。
+        if (System.getProperty("taskflow.version") == null) {
+            System.setProperty("taskflow.version", com.taskflow.ui.AboutWindow.VERSION);
+        }
         // 必须在 JavaFX 起来之前把 AWT 的字体管理器初始化掉。
         // 反过来的话（JavaFX 先起、AWT 后起），托盘右键菜单里的中文会全部渲染成空心方框 ——
         // JavaFX 的字体工厂接管了字体回落链，AWT 拿不到中文字形。

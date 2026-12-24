@@ -1,5 +1,8 @@
 # Build TaskFlow: compile -> jar -> jlink runtime -> jpackage exe
 # Requires: JDK 21 at $Jdk (adjust below if your path differs)
+# Usage: .\build.ps1 [-Notes "这次改了什么"]   # -Notes 会写进 update.txt，客户端直接显示
+param([string]$Notes = '')
+
 $ErrorActionPreference = 'Stop'
 
 $Root = $PSScriptRoot
@@ -16,6 +19,16 @@ $Classes = Join-Path $Build 'classes'
 $App     = Join-Path $Build 'app'
 $Runtime = Join-Path $Build 'runtime'
 $Dist    = Join-Path $Root 'dist'
+
+# 版本号单一来源：AboutWindow.VERSION。jpackage 的 --app-version 必须和它一致，
+# 否则更新检查比的是 jpackage 注入的版本，界面显示的是常量，两边打架。
+$Version = '0.0.0'
+$about = Join-Path $Src 'com\taskflow\ui\AboutWindow.java'
+if (Test-Path -LiteralPath $about) {
+    $m = [regex]::Match((Get-Content -LiteralPath $about -Raw), 'VERSION\s*=\s*"([^"]+)"')
+    if ($m.Success) { $Version = $m.Groups[1].Value }
+}
+Write-Host "version: $Version"
 
 if (-not (Test-Path (Join-Path $Jdk 'bin\javac.exe'))) {
     throw "JDK not found: $Jdk"
@@ -55,18 +68,45 @@ Copy-Item "$Lib\*.jar" $App
 Write-Host '[4/5] jlink runtime (trimmed)'
 Remove-SafeDir $Runtime 'runtime'
 & "$Jdk\bin\jlink.exe" --module-path "$Jdk\jmods" `
-    --add-modules java.base,java.desktop,java.logging,java.management,java.naming,java.sql,java.xml,jdk.unsupported `
+    --add-modules java.base,java.desktop,java.logging,java.management,java.naming,java.sql,java.xml,java.net.http,jdk.unsupported `
     --output $Runtime --strip-debug --compress zip-6 --no-header-files --no-man-pages
 if ($LASTEXITCODE -ne 0) { throw 'jlink failed' }
 
 Write-Host '[5/5] jpackage app-image'
 Remove-SafeDir $Dist 'dist'
-& "$Jdk\bin\jpackage.exe" --type app-image --name TaskFlow --app-version 1.0.0 `
+& "$Jdk\bin\jpackage.exe" --type app-image --name TaskFlow --app-version $Version `
     --input $App --main-jar taskflow.jar --main-class com.taskflow.Launcher `
     --runtime-image $Runtime --dest $Dist `
     --java-options '-Dfile.encoding=UTF-8' --java-options '-Xmx384m'
 if ($LASTEXITCODE -ne 0) { throw 'jpackage failed' }
 
+# 更新包：根目录直接是 app-image 的内容（TaskFlow.exe / app / runtime），
+# 客户端下载后解压即可整体替换目录。别打成 "TaskFlow\xxx" 套一层，替换脚本按根判断。
+$Zip = Join-Path $Dist "TaskFlow-$Version-win-x64.zip"
+Write-Host '[zip] package update archive'
+Compress-Archive -Path "$Dist\TaskFlow\*" -DestinationPath $Zip -CompressionLevel Optimal -Force
+$hash = (Get-FileHash -LiteralPath $Zip -Algorithm SHA256).Hash
+$zipMb = [math]::Round((Get-Item -LiteralPath $Zip).Length / 1MB, 1)
+
 $size = [math]::Round((Get-ChildItem "$Dist\TaskFlow" -Recurse -File | Measure-Object Length -Sum).Sum / 1MB, 1)
 Write-Host ''
 Write-Host "DONE -> $Dist\TaskFlow\TaskFlow.exe  (total $size MB, runtime bundled)"
+Write-Host "ZIP  -> $Zip  ($zipMb MB)"
+Write-Host "SHA256 $hash"
+
+# 版本清单：客户端优先读这个文件（jsDelivr / raw，无限流）。
+# 提交到仓库根目录并推到 main，客户端就能查到；GitHub API 只作兜底。
+# notes 必须单行：Properties 格式里值不能跨行，换行会被当成新条目。
+$upd = Join-Path $Root 'update.txt'
+$notesLine = ($Notes -replace "`r?`n", ' / ') -replace '=', '-'
+$lines = @(
+    "version=$Version",
+    "size=$((Get-Item -LiteralPath $Zip).Length)",
+    "sha256=$hash",
+    "url=https://github.com/wutao-xia/TaskFlow/releases/download/v$Version/TaskFlow-$Version-win-x64.zip",
+    "notes=$notesLine"
+)
+[System.IO.File]::WriteAllLines($upd, $lines, (New-Object System.Text.UTF8Encoding($false)))
+Write-Host "LIST -> $upd"
+Write-Host ''
+Write-Host '下一步：gh release create v' + $Version + ' 上传 zip，然后 git add update.txt && push'
