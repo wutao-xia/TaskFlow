@@ -1,0 +1,500 @@
+/* 深色主题：只在「设置 ▸ 行为 ▸ 外观」选深色时叠加在 app.css 之后。
+   这里显式给出颜色而不是只改 -fx-base，避免个别控件（表格、菜单、弹窗）
+   还留着浅色底，变成“半黑半白”。 */
+
+.root {
+    -fx-background-color: #14181d;
+    -fx-text-fill: #e5e7eb;
+}
+
+.label {
+    -fx-text-fill: #dfe3e8;
+}
+
+.muted {
+    -fx-text-fill: #98a2b3;
+}
+
+/* 顶栏 / 标题栏 / 导航 */
+.topbar,
+.title-bar,
+.app-shell,
+.app-host {
+    -fx-background-color: #1b2027;
+}
+
+.title-text,
+.app-title {
+    -fx-text-fill: #e5e7eb;
+}
+
+.win-btn {
+    -fx-text-fill: #cbd5e1;
+}
+
+.win-btn:hover {
+    -fx-background-color: #2a3139;
+}
+
+.side-nav {
+    -fx-background-color: #171b21;
+}
+
+.nav-head {
+    -fx-text-fill: #8b95a5;
+}
+
+.nav-item {
+    -fx-text-fill: #c7ced8;
+}
+
+.nav-item:hover {
+    -fx-background-color: #232a32;
+}
+
+.nav-item.nav-active {
+    -fx-background-color: #1f3a5f;
+    -fx-text-fill: #dbeafe;
+}
+
+.menubar,
+.app-menu {
+    -fx-background-color: transparent;
+}
+
+.app-menu > .container > .menu-button > .label {
+    -fx-text-fill: #dfe3e8;
+}
+
+.app-menu > .container > .menu-button:hover,
+.app-menu > .container > .menu-button:showing {
+    -fx-background-color: #2a3139;
+}
+
+/* 筛选行 / 脚注 */
+.filter-bar,
+.foot-bar {
+    -fx-background-color: #1b2027;
+    -fx-border-color: #2a3139;
+}
+
+/* 输入控件 */
+.text-field,
+.text-area,
+.combo-box,
+.date-picker,
+.spinner {
+    -fx-background-color: #22282f;
+    -fx-text-fill: #e5e7eb;
+    -fx-prompt-text-fill: #7b8695;
+    -fx-border-color: #333b45;
+}
+
+.text-field:focused,
+.text-area:focused,
+.combo-box:focused,
+.date-picker:focused {
+    -fx-border-color: #3b82f6;
+}
+
+.text-area .content {
+    -fx-background-color: #22282f;
+}
+
+.combo-box .list-cell,
+.combo-box-popup .list-view {
+    -fx-background-color: #22282f;
+    -fx-text-fill: #e5e7eb;
+}
+
+.combo-box-popup .list-view .list-cell:filled:hover {
+    -fx-background-color: #2f3742;
+}
+
+.combo-box .arrow,
+.date-picker .arrow-button {
+    -fx-background-color: #333b45;
+}
+
+/* 按钮 */
+.btn-primary {
+    -fx-background-color: #2563eb;
+    -fx-text-fill: #ffffff;
+}
+
+.btn-primary:hover {
+    -fx-background-color: #1d4ed8;
+}
+
+.btn-ghost {
+    -fx-background-color: #232a32;
+    -fx-text-fill: #dfe3e8;
+    -fx-border-color: #333b45;
+}
+
+.btn-ghost:hover {
+    -fx-background-color: #2c343d;
+}
+
+.btn-danger {
+    -fx-background-color: #7f1d1d;
+    -fx-text-fill: #fee2e2;
+    -fx-border-color: #991b1b;
+}
+
+/* 表格 */
+.table-card,
+.table-view {
+    -fx-background-color: #1b2027;
+}
+
+.table-view .column-header-background {
+    -fx-background-color: #20262e;
+    -fx-border-color: transparent transparent #2c333c transparent;
+}
+
+.table-view .column-header .label {
+    -fx-text-fill: #b9c2cf;
+}
+
+.table-view .table-row-cell {
+    -fx-background-color: #1b2027;
+}
+
+.table-view .table-row-cell:odd {
+    -fx-background-color: #1e242b;
+}
+
+.table-view .table-row-cell:hover {
+    -fx-background-color: #26303a;
+}
+
+.table-view .table-row-cell:selected {
+    -fx-background-color: #1e3a5f;
+}
+
+.table-view .table-row-cell:selected .table-cell {
+    -fx-text-fill: #e8eefb;
+}
+
+.table-view .table-cell {
+    -fx-text-fill: #d7dce3;
+}
+
+.table-view .placeholder .label {
+    -fx-text-fill: #7b8695;
+}
+
+/* 右键菜单 */
+.context-menu {
+    -fx-background-color: #22282f;
+    -fx-border-color: #333b45;
+}
+
+.menu-item .label {
+    -fx-text-fill: #dfe3e8;
+}
+
+.menu-item:focused {
+    -fx-background-color: #2f3742;
+}
+
+/* 详情面板 / 弹窗 */
+.detail-pane,
+.dialog-pane {
+    -fx-background-color: #1b2027;
+}
+
+.dialog-pane .label {
+    -fx-text-fill: #dfe3e8;
+}
+
+.dialog-pane .header-panel {
+    -fx-background-color: #20262e;
+}
+
+.detail-title,
+.page-title {
+    -fx-text-fill: #eef2f7;
+}
+
+.field-label {
+    -fx-text-fill: #98a2b3;
+}
+
+.field-value {
+    -fx-text-fill: #e5e7eb;
+}
+
+.settings-card,
+.round-box,
+.timeline-item {
+    -fx-background-color: #20262e;
+    -fx-border-color: #2c333c;
+}
+
+/* 看板 / 日历 */
+.column {
+    -fx-background-color: #1e242b;
+}
+
+.col-title {
+    -fx-text-fill: #cfd6e0;
+}
+
+.card {
+    -fx-background-color: #252c35;
+    -fx-border-color: #333b45;
+}
+
+.card:hover {
+    -fx-background-color: #2b333d;
+}
+
+.card-selected {
+    -fx-border-color: #3b82f6;
+}
+
+.card-title {
+    -fx-text-fill: #e5e7eb;
+}
+
+.cal-cell {
+    -fx-background-color: #1b2027;
+    -fx-border-color: #2a3139;
+}
+
+.cal-root {
+    -fx-background-color: #14181d;
+}
+
+.cal-title {
+    -fx-text-fill: #eef2f7;
+}
+
+.cal-week {
+    -fx-text-fill: #a9b4c1;
+}
+
+.cal-grid {
+    -fx-background-color: #2c333c;
+    -fx-border-color: #2c333c;
+}
+
+.cal-cell-out {
+    -fx-background-color: #171b21;
+}
+
+.cal-cell-out .cal-day {
+    -fx-text-fill: #6f7a89;
+}
+
+.cal-cell-today {
+    -fx-background-color: #1d2a3d;
+    -fx-border-color: #3b82f6;
+}
+
+.cal-more {
+    -fx-text-fill: #6ba5ff;
+}
+
+.cal-chip:hover {
+    -fx-background-color: #2b3542;
+}
+
+.cal-day {
+    -fx-text-fill: #dfe3e8;
+}
+
+.cal-day-count {
+    -fx-text-fill: #8b95a5;
+}
+
+.cal-chip {
+    -fx-background-color: #252c35;
+    -fx-text-fill: #d7dce3;
+}
+
+/* 滚动条 */
+.scroll-bar {
+    -fx-background-color: #1b2027;
+}
+
+.scroll-bar .thumb {
+    -fx-background-color: #3a434f;
+}
+
+.scroll-bar .increment-button,
+.scroll-bar .decrement-button {
+    -fx-background-color: #1b2027;
+}
+
+/* 设置页顶部的胶囊页签 */
+.pill-tab {
+    -fx-text-fill: #c3cbd6;
+}
+
+.pill-tab:hover {
+    -fx-background-color: #2a3139;
+}
+
+.pill-tab-active {
+    -fx-background-color: #1f3a5f;
+    -fx-text-fill: #dbeafe;
+}
+
+/* 设置卡片里的小节标题（sectionTitle 用内联样式，深浅主题各自给色） */
+.settings-card .label {
+    -fx-text-fill: #cfd6e0;
+}
+
+/* 看板（kb-*）：底板、列、卡片都要一起换，否则浅底配浅字整片看不清 */
+.kb-scroll,
+.kb-scroll > .viewport {
+    -fx-background-color: #14181d;
+    -fx-background: #14181d;
+}
+
+.kb-col {
+    -fx-background-color: #1c222a;
+}
+
+.kb-col-over {
+    -fx-background-color: #1d2a3d;
+    -fx-border-color: #3b82f6;
+}
+
+.kb-col-head {
+    -fx-background-color: #222a33;
+    -fx-border-color: transparent transparent #2c333c transparent;
+}
+
+.kb-col-title {
+    -fx-text-fill: #e5e7eb;
+}
+
+.kb-col-count {
+    -fx-text-fill: #b9c2cf;
+    -fx-background-color: #2b333d;
+}
+
+.kb-card {
+    -fx-background-color: #252c35;
+    -fx-border-color: #333b45;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 6, 0, 0, 1);
+}
+
+.kb-card:hover {
+    -fx-border-color: #3b82f6;
+}
+
+.kb-card-late {
+    -fx-border-color: #7f3a3a;
+}
+
+.kb-card-title {
+    -fx-text-fill: #e5e7eb;
+}
+
+.kb-card-meta {
+    -fx-text-fill: #a9b4c1;
+}
+
+.kb-card-late-text {
+    -fx-text-fill: #f87171;
+}
+
+.kb-pri {
+    -fx-text-fill: #6ba5ff;
+    -fx-background-color: #1f2f4a;
+}
+
+.kb-badge {
+    -fx-background-color: #2b333d;
+    -fx-text-fill: #dfe3e8;
+}
+
+.kb-empty {
+    -fx-text-fill: #8d97a6;
+}
+
+.kb-more {
+    -fx-text-fill: #7aa7ff;
+}
+.kb-more:hover {
+    -fx-text-fill: #a8c4ff;
+}
+
+/* 状态栏胶囊 */
+.badge {
+    -fx-text-fill: #eef2f7;
+}
+
+/* 复选框：默认框体和底色几乎一样，深色下像“没有框”，这里显式给边框和勾 */
+.check-box > .box {
+    -fx-background-color: #2b333d;
+    -fx-border-color: #5b6675;
+    -fx-border-radius: 3;
+    -fx-background-radius: 3;
+}
+
+.check-box:hover > .box {
+    -fx-border-color: #7c8798;
+}
+
+.check-box:selected > .box {
+    -fx-background-color: #2563eb;
+    -fx-border-color: #3b82f6;
+}
+
+.check-box:selected > .box > .mark {
+    -fx-background-color: #ffffff;
+}
+
+.check-box > .text {
+    -fx-fill: #dfe3e8;
+}
+
+/* app.css 里有 .dialog-pane .check-box .text 这条更具体的选择器，
+   弹窗里的复选框文字会变回深色（详情页清单项就整行看不见），这里对齐覆盖 */
+.dialog-pane .check-box,
+.dialog-pane .check-box .text {
+    -fx-text-fill: #dfe3e8;
+    -fx-fill: #dfe3e8;
+}
+
+/* 分页按钮的禁用态太淡：深色下要能看出“这是个按钮，只是当前不能点” */
+.btn-ghost:disabled {
+    -fx-opacity: 0.55;
+    -fx-text-fill: #9aa6b4;
+    -fx-border-color: #3a434f;
+}
+
+/* 拖拽落点高亮（深色） */
+.table-row-cell.row-drop {
+    -fx-background-color: #1E2C44;
+    -fx-border-color: #6BA5FF;
+    -fx-border-width: 0 0 2 0;
+}
+
+/* 时间线：滚动容器自身不留白底，浅/深色都跟着窗口走 */
+.timeline-scroll, .timeline-scroll > .viewport, .timeline-scroll .corner {
+    -fx-background-color: transparent;
+}
+
+/* 看板列头的逾期计数：红字，跟卡片上的逾期徽标同一个警示色 */
+.kb-col-late {
+    -fx-font-size: 10.5px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #b42318;
+}
+
+/* 深色底上 #b42318 太暗，提亮一档 */
+.kb-col-late { -fx-text-fill: #F97066; }
+
+/* 时间线卡片：深色下不要白底和浅阴影 */
+.tl-card {
+    -fx-background-color: #20262e;
+    -fx-border-color: #2c333c;
+    -fx-effect: null;
+}

@@ -1,0 +1,894 @@
+.root {
+    -fx-font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI";
+    -fx-font-size: 13px;
+    -fx-background-color: #f2f4f7;
+}
+
+.topbar {
+    -fx-background-color: #ffffff;
+    -fx-padding: 10 14;
+    -fx-border-color: transparent transparent #e3e6ea transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+/* ---- 自绘窗口外壳 ---- */
+.app-host {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #d8dde5;
+    -fx-border-width: 1;
+}
+
+.app-shell {
+    -fx-background-color: #f2f4f7;
+}
+
+.title-bar {
+    -fx-background-color: #ffffff;
+    -fx-border-color: transparent transparent #e3e6ea transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 0 6 0 6;
+}
+
+.title-text {
+    -fx-font-size: 12.8px;
+    -fx-text-fill: #4b5563;
+}
+
+.title-left {
+    -fx-padding: 0 0 0 2;
+}
+
+.win-btn {
+    -fx-font-size: 13px;
+    -fx-text-fill: #4b5563;
+    -fx-cursor: hand;
+    -fx-background-radius: 0;
+}
+
+.win-btn:hover {
+    -fx-background-color: #eef1f5;
+}
+
+.win-btn-close:hover {
+    -fx-background-color: #e5484d;
+    -fx-text-fill: #ffffff;
+}
+
+.app-title {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1f2937;
+}
+
+.column {
+    -fx-background-color: #e9ecf2;
+    -fx-background-radius: 10;
+    -fx-padding: 8;
+}
+
+.col-title {
+    -fx-font-size: 12.5px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #4b5563;
+}
+
+.col-count {
+    -fx-font-size: 11px;
+    -fx-text-fill: #9aa3af;
+}
+
+.card {
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 8;
+    -fx-padding: 10;
+    -fx-border-color: #dfe3e9;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-cursor: hand;
+}
+
+.card:hover {
+    -fx-border-color: #8b9cf7;
+}
+
+.card-selected {
+    -fx-border-color: #4b6bff;
+    -fx-border-width: 2;
+}
+
+.card-title {
+    -fx-font-size: 13px;
+    -fx-text-fill: #111827;
+}
+
+.muted {
+    -fx-text-fill: #8b95a5;
+    -fx-font-size: 11.5px;
+}
+
+/* 弹窗兜底：没设背景的 Label 会按 ladder 推出浅色字，这里统一给深色，避免“看不见的白字” */
+.dialog-pane .label {
+    -fx-text-fill: #1f2937;
+}
+.dialog-pane .field-label {
+    -fx-text-fill: #8b95a5;
+}
+.dialog-pane .muted {
+    -fx-text-fill: #8b95a5;
+}
+/* 复选框的说明文字也要看得清（默认按 ladder 推色，弹窗里偏灰） */
+.dialog-pane .check-box {
+    -fx-text-fill: #1f2937;
+}
+.dialog-pane .check-box .text {
+    -fx-fill: #1f2937;
+}
+
+.danger {
+    -fx-text-fill: #e5484d;
+    -fx-font-size: 11.5px;
+}
+
+.badge {
+    -fx-padding: 2 8;
+    -fx-background-radius: 10;
+    -fx-font-size: 11px;
+    -fx-text-fill: white;
+}
+
+.btn-primary {
+    -fx-background-color: linear-gradient(to bottom, #3d78f5, #2f6fed);
+    -fx-text-fill: white;
+    -fx-background-radius: 7;
+    -fx-padding: 5 14;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(47, 111, 237, 0.28), 8, 0, 0, 2);
+}
+
+.btn-primary:hover {
+    -fx-background-color: linear-gradient(to bottom, #2f6fed, #215bd4);
+}
+
+.btn-primary:pressed {
+    -fx-background-color: #1e50bd;
+}
+
+.btn-ghost {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #d8dde6;
+    -fx-border-radius: 7;
+    -fx-background-radius: 7;
+    -fx-text-fill: #374151;
+    -fx-padding: 5 12;
+    -fx-cursor: hand;
+}
+
+.btn-ghost:hover {
+    -fx-background-color: #f5f8ff;
+    -fx-border-color: #c9d6f5;
+    -fx-text-fill: #2f6fed;
+}
+
+.btn-ghost:pressed {
+    -fx-background-color: #eaf0ff;
+}
+
+.btn-danger {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #e0a3a3;
+    -fx-border-radius: 7;
+    -fx-background-radius: 7;
+    -fx-text-fill: #d23b3b;
+    -fx-padding: 5 12;
+    -fx-cursor: hand;
+}
+
+.btn-danger:hover {
+    -fx-background-color: #fdf0f0;
+    -fx-border-color: #d23b3b;
+}
+
+.btn-danger:pressed {
+    -fx-background-color: #fae3e3;
+}
+
+.detail-pane {
+    -fx-background-color: #ffffff;
+    -fx-padding: 16;
+}
+
+.detail-title {
+    -fx-font-size: 17px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #111827;
+}
+
+.field-label {
+    -fx-text-fill: #8b95a5;
+    -fx-font-size: 11.5px;
+}
+
+.field-value {
+    -fx-text-fill: #1f2937;
+    -fx-font-size: 12.5px;
+}
+
+.round-box {
+    -fx-background-color: #f8f9fb;
+    -fx-background-radius: 8;
+    -fx-padding: 10;
+    -fx-border-color: #e8ebf0;
+    -fx-border-radius: 8;
+}
+
+.timeline-item {
+    -fx-padding: 4 0 4 10;
+    -fx-border-color: transparent transparent transparent #d9dee7;
+    -fx-border-width: 0 0 0 2;
+}
+
+.scroll-pane {
+    -fx-background-color: transparent;
+}
+
+.scroll-pane .viewport {
+    -fx-background-color: transparent;
+}
+
+.text-field, .text-area, .combo-box, .date-picker {
+    -fx-background-radius: 7;
+    -fx-border-radius: 7;
+    -fx-border-color: #d8dde6;
+    -fx-background-color: #ffffff;
+    -fx-prompt-text-fill: #9aa3ad;
+}
+
+.text-field:focused, .text-area:focused, .combo-box:focused, .date-picker:focused {
+    -fx-border-color: #2f6fed;
+    -fx-effect: dropshadow(gaussian, rgba(47, 111, 237, 0.18), 6, 0, 0, 0);
+}
+
+/* ---------- 左侧状态导航 ---------- */
+
+.side-nav {
+    -fx-background-color: #ffffff;
+    -fx-padding: 12 8 8 8;
+    -fx-border-color: transparent #e3e6ea transparent transparent;
+    -fx-border-width: 0 1 0 0;
+}
+
+.nav-head {
+    -fx-text-fill: #9aa3af;
+    -fx-font-size: 11px;
+    -fx-padding: 0 0 0 8;
+}
+
+/* ---------- 顶层菜单（文件 / 任务） ---------- */
+
+.menubar {
+    -fx-background-color: #ffffff;
+    -fx-padding: 2 8 0 8;
+    -fx-border-color: transparent transparent #e5e8ee transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.menu-btn {
+    -fx-background-color: transparent;
+    -fx-text-fill: #4b5563;
+    -fx-font-size: 12.5px;
+    -fx-padding: 5 12;
+    -fx-background-radius: 5;
+    -fx-cursor: hand;
+}
+
+/* ---- 顶部菜单栏（MenuBar 形式：文件 / 任务 / 设置 下拉） ---- */
+.app-menu {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+/* 标题栏里的导航文字（不再是 MenuBar，行为可控） */
+.nav-item {
+    -fx-padding: 5 11;
+    -fx-background-radius: 6;
+    -fx-background-color: transparent;
+    -fx-text-fill: #374151;
+    -fx-font-size: 13px;
+    -fx-cursor: hand;
+}
+
+.nav-item:hover {
+    -fx-background-color: #f1f4f9;
+}
+
+.nav-item.nav-active {
+    -fx-text-fill: #2f6fed;
+    -fx-font-weight: bold;
+}
+
+.app-menu > .container > .menu-button {
+    -fx-padding: 5 11;
+    -fx-background-radius: 6;
+    -fx-background-color: transparent;
+}
+
+.app-menu > .container > .menu-button:hover,
+.app-menu > .container > .menu-button:showing {
+    -fx-background-color: #f1f4f9;
+}
+
+.app-menu > .container > .menu-button > .label {
+    -fx-text-fill: #374151;
+    -fx-font-size: 13px;
+}
+
+.app-menu > .container > .menu-button.menu-active > .label {
+    -fx-text-fill: #2f6fed;
+    -fx-font-weight: bold;
+}
+
+/* 下拉面板与菜单项：留白松一点、分隔线更细，接近 IDEA 的观感 */
+/* 下拉面板与菜单项：白底、细边框、松一点的留白，接近 IDEA 的观感 */
+.context-menu {
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 8;
+    -fx-border-color: #e3e6ea;
+    -fx-border-radius: 8;
+    -fx-padding: 5 6;
+    -fx-min-width: 104;
+    -fx-effect: dropshadow(gaussian, rgba(16, 24, 40, 0.16), 16, 0.1, 0, 6);
+}
+
+.menu-item {
+    -fx-padding: 6 16 6 10;
+    -fx-background-radius: 6;
+}
+
+.menu-item > .label {
+    -fx-text-fill: #1f2937;
+    -fx-font-size: 12.8px;
+}
+
+.menu-item:focused {
+    -fx-background-color: #eef2ff;
+}
+
+.menu-item:focused > .label {
+    -fx-text-fill: #1d4ed8;
+}
+
+.menu-item:disabled > .label {
+    -fx-text-fill: #9aa3af;
+}
+
+.menu-btn:hover {
+    -fx-background-color: #f3f5f9;
+}
+
+.menu-btn-active {
+    -fx-background-color: #eef2ff;
+    -fx-text-fill: #2f6fed;
+    -fx-font-weight: bold;
+}
+
+.page-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #111827;
+}
+
+.nav-item {
+    -fx-padding: 5 9;
+    -fx-background-radius: 7;
+    -fx-cursor: hand;
+}
+
+.nav-item:hover {
+    -fx-background-color: #f3f5f9;
+}
+
+.nav-item-active {
+    -fx-background-color: #eef2ff;
+}
+
+/* 新建任务组的「+」按钮 */
+.nav-add {
+    -fx-background-color: transparent;
+    -fx-text-fill: #6b7280;
+    -fx-font-size: 15px;
+    -fx-padding: 0 6;
+    -fx-cursor: hand;
+}
+
+.nav-add:hover {
+    -fx-background-color: #eef2ff;
+    -fx-background-radius: 6;
+}
+
+.nav-text {
+    -fx-text-fill: #374151;
+    -fx-font-size: 12.5px;
+    -fx-line-spacing: -1;
+}
+
+.nav-count {
+    -fx-text-fill: #6b7280;
+    -fx-font-size: 11.5px;
+}
+
+.nav-count-zero {
+    -fx-text-fill: #c7ccd6;
+}
+
+/* ---------- 筛选栏与表格 ---------- */
+
+.filter-bar {
+    -fx-background-color: #ffffff;
+    -fx-padding: 10 14;
+    -fx-border-color: transparent transparent #e8ebf0 transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.foot-bar {
+    -fx-background-color: #ffffff;
+    -fx-padding: 6 14;
+    -fx-border-color: #e8ebf0 transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+
+/* 页脚中间的 QQ 标识 */
+.qq-badge {
+    -fx-padding: 0 2 0 2;
+    -fx-opacity: 0.9;
+}
+
+/* 页脚两个可点的提醒块：逾期 / 今日到期，点一下就是一次筛选 */
+.chip {
+    -fx-background-radius: 9;
+    -fx-padding: 1 8 1 8;
+    -fx-font-size: 11.5px;
+    -fx-cursor: hand;
+    -fx-border-radius: 9;
+    -fx-border-width: 1;
+}
+.chip-late {
+    -fx-background-color: #fdecec;
+    -fx-text-fill: #c0292d;
+    -fx-border-color: #f6d3d3;
+}
+.chip-late:hover {
+    -fx-background-color: #fbdcdc;
+}
+.chip-today {
+    -fx-background-color: #fff5e2;
+    -fx-text-fill: #a45c00;
+    -fx-border-color: #f6e3c4;
+}
+.chip-today:hover {
+    -fx-background-color: #ffefd5;
+}
+
+/* 备份过期提醒：比逾期更“系统级”，用灰蓝而不是红，避免天天报警看麻了 */
+.chip-backup {
+    -fx-background-color: #eef2ff;
+    -fx-text-fill: #3548a8;
+    -fx-border-color: #d6ddfb;
+}
+.chip-backup:hover {
+    -fx-background-color: #e0e7ff;
+}
+
+/* 整体完成度：绿色系，和逾期红/今日黄区分开，一眼知道是“进度”不是“告警” */
+.chip-progress {
+    -fx-background-color: #e9f7ef;
+    -fx-text-fill: #067647;
+    -fx-border-color: #cdebd9;
+}
+.chip-progress:hover {
+    -fx-background-color: #dcf2e6;
+}
+
+/* 设置页里的分组卡片（启动与提醒那页用） */
+.settings-card {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #e5e7eb;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 12 14 12 14;
+}
+
+/* 标题栏右上角的全局搜索框：比普通输入框矮一点，贴合 38px 标题栏 */
+.global-search {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #dfe3ea;
+    -fx-border-radius: 12;
+    -fx-background-radius: 12;
+    -fx-padding: 3 10 3 10;
+    -fx-font-size: 12px;
+    -fx-pref-height: 26;
+}
+.global-search:focused {
+    -fx-border-color: #2f6bff;
+}
+
+.qq-num {
+    -fx-text-fill: #64707f;
+    -fx-font-size: 11.5px;
+}
+
+.table-view {
+    -fx-background-color: #ffffff;
+    -fx-border-color: transparent;
+    -fx-table-cell-border-color: transparent;
+}
+
+.table-view .column-header-background {
+    -fx-background-color: #f8f9fb;
+    -fx-border-color: transparent transparent #e8ebf0 transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.table-view .column-header,
+.table-view .filler {
+    -fx-background-color: transparent;
+    -fx-size: 34;
+}
+
+.table-view .column-header .label {
+    -fx-text-fill: #4b5563;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-alignment: center-left;
+    -fx-padding: 0 4;
+}
+
+.table-view .table-row-cell {
+    -fx-background-color: #ffffff;
+    -fx-cell-size: 34;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+}
+
+.table-view .table-row-cell:odd {
+    -fx-background-color: #fcfdfe;
+}
+
+.table-view .table-row-cell:hover {
+    -fx-background-color: #f3f7ff;
+}
+
+.table-view .table-row-cell:selected {
+    -fx-background-color: #e8f0ff;
+}
+
+.table-view .table-row-cell:selected .table-cell {
+    -fx-text-fill: #1f2937;
+}
+
+/* 附件拖拽入窗时的高亮 */
+.drop-hot {
+    -fx-background-color: #eef4ff;
+    -fx-border-color: #2f6fed;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-border-style: dashed;
+}
+
+/* 列表底板：表格只占整行高度，剩下的高度用白色填满，视觉上是一整块列表区 */
+.table-card {
+    -fx-background-color: #ffffff;
+}
+
+/* ---- 看板视图 ---- */
+.kb-scroll {
+    -fx-background-color: #f5f7fb;
+    -fx-background: #f5f7fb;
+    -fx-padding: 0;
+}
+.kb-scroll > .viewport {
+    -fx-background-color: #f5f7fb;
+}
+.kb-col {
+    -fx-background-color: #eef1f7;
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+    -fx-border-color: transparent;
+    -fx-border-width: 1;
+}
+.kb-col-over {
+    -fx-border-color: #2f6fed;
+    -fx-border-style: dashed;
+    -fx-background-color: #e6eeff;
+}
+.kb-col-head {
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 10 10 0 0;
+    -fx-border-color: transparent transparent #e4e8f0 transparent;
+    -fx-border-width: 0 0 1 0;
+}
+.kb-col-title {
+    -fx-font-size: 12.5px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1f2937;
+}
+.kb-col-count {
+    -fx-font-size: 11.5px;
+    -fx-text-fill: #6b7280;
+    -fx-background-color: #f1f3f8;
+    -fx-background-radius: 9;
+    -fx-padding: 1 7 1 7;
+}
+.kb-card {
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-border-color: #e4e8f0;
+    -fx-border-width: 1;
+    -fx-effect: dropshadow(gaussian, rgba(16,24,40,0.06), 6, 0, 0, 1);
+}
+.kb-card:hover {
+    -fx-border-color: #9db4f5;
+    -fx-effect: dropshadow(gaussian, rgba(47,111,237,0.18), 8, 0, 0, 2);
+}
+.kb-card-late {
+    -fx-border-color: #f3c2c2;
+}
+.kb-card-title {
+    -fx-font-size: 12.5px;
+    -fx-text-fill: #1f2937;
+}
+.kb-card-meta {
+    -fx-font-size: 11px;
+    -fx-text-fill: #6b7280;
+}
+.kb-card-late-text {
+    -fx-font-size: 11px;
+    -fx-text-fill: #b42318;
+    -fx-font-weight: bold;
+}
+.kb-pri {
+    -fx-font-size: 10.5px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #2f6fed;
+    -fx-background-color: #eaf1ff;
+    -fx-background-radius: 4;
+    -fx-padding: 0 5 0 5;
+}
+.kb-badge {
+    -fx-font-size: 10.5px;
+    -fx-background-color: #f6f7fb;
+    -fx-background-radius: 4;
+    -fx-padding: 0 5 0 5;
+}
+.kb-empty {
+    -fx-font-size: 11.5px;
+    -fx-text-fill: #9aa3af;
+}
+/* 列尾「看全部 N 条」：是个链接，得看得出能点，又不能比卡片更抢眼 */
+.kb-more {
+    -fx-font-size: 11.5px;
+    -fx-text-fill: #2f6fed;
+    -fx-underline: true;
+    -fx-padding: 2 0 0 2;
+    -fx-border-width: 0;
+    -fx-background-color: transparent;
+    -fx-cursor: hand;
+}
+.kb-more:hover {
+    -fx-text-fill: #1d4ed8;
+}
+
+/* ---- 日历（月历）视图 ---- */
+.cal-root {
+    -fx-background-color: #f5f7fb;
+}
+.cal-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1f2937;
+}
+.cal-week {
+    -fx-font-size: 11.5px;
+    -fx-text-fill: #6b7280;
+    -fx-padding: 4 0 4 0;
+}
+.cal-grid {
+    -fx-background-color: #d7dce6;
+    -fx-hgap: 1;
+    -fx-vgap: 1;
+    -fx-border-color: #d7dce6;
+    -fx-border-width: 1;
+}
+.cal-cell {
+    -fx-background-color: #ffffff;
+}
+.cal-cell-out {
+    -fx-background-color: #fafbfd;
+}
+.cal-cell-out .cal-day {
+    -fx-text-fill: #c0c4cc;
+}
+.cal-cell-today {
+    -fx-background-color: #f2f7ff;
+    -fx-border-color: #2f6fed;
+    -fx-border-width: 1.5;
+}
+.cal-day {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #374151;
+}
+.cal-day-count {
+    -fx-font-size: 10.5px;
+    -fx-text-fill: #9aa3af;
+}
+.cal-chip {
+    -fx-font-size: 11px;
+    -fx-background-color: #f6f7fb;
+    -fx-background-radius: 3;
+    -fx-border-width: 0 0 0 3;
+    -fx-border-radius: 3;
+    -fx-padding: 1 5 1 5;
+}
+.cal-chip:hover {
+    -fx-background-color: #eef4ff;
+}
+.cal-more {
+    -fx-font-size: 10.5px;
+    -fx-text-fill: #2f6fed;
+}
+
+.table-view .table-cell {
+    -fx-padding: 0 4;
+    -fx-alignment: center-left;
+    -fx-text-fill: #374151;
+    -fx-font-size: 12.5px;
+}
+
+/* 列宽是约束模式，横向滚动条本不该出现；它一旦出现会吃掉约 16px 高度，
+   表现为“滚到底时最后一行只露一半”，所以直接藏掉 */
+.table-view .scroll-bar:horizontal {
+    -fx-pref-height: 0;
+    -fx-min-height: 0;
+    -fx-max-height: 0;
+    -fx-opacity: 0;
+    -fx-padding: 0;
+}
+
+.table-view .placeholder .label {
+    -fx-text-fill: #9aa3af;
+}
+
+.row-overdue .table-cell {
+    -fx-text-fill: #b42318;
+}
+
+
+/* ---- 设置页左侧子菜单 ---- */
+.settings-menu {
+    -fx-background-color: #f7f8fa;
+    -fx-border-color: transparent #e5e7eb transparent transparent;
+    -fx-border-width: 0 1 0 0;
+    -fx-padding: 8 0;
+}
+.settings-menu .list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: #4b5563;
+    -fx-font-size: 12.5px;
+    -fx-padding: 7 16;
+}
+.settings-menu .list-cell:hover {
+    -fx-background-color: #eef1f6;
+}
+.settings-menu .list-cell:selected {
+    -fx-background-color: #eef2ff;
+    -fx-text-fill: #2f6fed;
+    -fx-font-weight: bold;
+}
+
+/* ---- 设置页页内子菜单（顶部页签） ---- */
+/* 类名不用 .tab：JavaFX 原生 TabPane 的页签也用 .tab，会互相污染 */
+.pill-tab {
+    -fx-background-color: transparent;
+    -fx-background-radius: 7;
+    -fx-text-fill: #4b5563;
+    -fx-font-size: 13px;
+    -fx-padding: 5 13;
+    -fx-cursor: hand;
+}
+.pill-tab:hover {
+    -fx-background-color: #eef1f6;
+}
+.pill-tab-active {
+    -fx-background-color: #eef2ff;
+    -fx-text-fill: #2f6fed;
+    -fx-font-weight: bold;
+}
+
+/* ---- 原生 TabPane（回收站）：扁平成下划线风格，别做成系统灰凸页签 ---- */
+.flat-tabs > .tab-header-area {
+    -fx-padding: 0 0 0 2;
+}
+.flat-tabs > .tab-header-area > .tab-header-background {
+    -fx-background-color: transparent;
+}
+.flat-tabs > .tab-header-area > .headers-region > .tab {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 7 14 6 14;
+    -fx-border-width: 0 0 2 0;
+    -fx-border-color: transparent;
+}
+.flat-tabs > .tab-header-area > .headers-region > .tab:selected {
+    -fx-border-color: #2f6fed;
+}
+.flat-tabs > .tab-header-area > .headers-region > .tab .tab-label {
+    -fx-text-fill: #4b5563;
+    -fx-font-size: 13px;
+}
+.flat-tabs > .tab-header-area > .headers-region > .tab:selected .tab-label {
+    -fx-text-fill: #2f6fed;
+    -fx-font-weight: bold;
+}
+.flat-tabs > .tab-header-area > .headers-region > .tab:hover .tab-label {
+    -fx-text-fill: #2f6fed;
+}
+.flat-tabs > .tab-content-area {
+    -fx-background-color: transparent;
+}
+
+
+/* 删除后的撤销条：浅黄底、一条细线，压在分页条上面，不抢视觉 */
+.undo-bar {
+    -fx-background-color: #fff8e1;
+    -fx-border-color: #f4d58d transparent #f4d58d transparent;
+    -fx-border-width: 1 0 1 0;
+    -fx-padding: 6 14 6 14;
+}
+.undo-bar .label.undo-text {
+    -fx-text-fill: #7a5b00;
+    -fx-font-size: 12.5px;
+}
+
+/* 空库引导卡：白底小卡片，压在空表格上方居中 */
+.empty-state {
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 10;
+    -fx-border-color: #e5eaf2;
+    -fx-border-radius: 10;
+    -fx-padding: 18 20 18 20;
+}
+.empty-state .label.empty-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1f2937;
+}
+
+/* 把文件拖到任务行上时的落点高亮 */
+.table-row-cell.row-drop {
+    -fx-background-color: #E8F0FF;
+    -fx-border-color: #2F6FED;
+    -fx-border-width: 0 0 2 0;
+}
+
+/* 时间线：滚动容器自身不留白底，浅/深色都跟着窗口走 */
+.timeline-scroll, .timeline-scroll > .viewport, .timeline-scroll .corner {
+    -fx-background-color: transparent;
+}
+
+/* 看板列头的逾期计数：红字，跟卡片上的逾期徽标同一个警示色 */
+.kb-col-late {
+    -fx-font-size: 10.5px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #b42318;
+}
+
+/* 时间线整块：网格线本来就细，套一张白卡片才有「这是一张图」的边界感 */
+.tl-card {
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 10;
+    -fx-border-color: #e5e7eb;
+    -fx-border-radius: 10;
+    -fx-padding: 6 8 8 8;
+    -fx-effect: dropshadow(gaussian, rgba(17, 24, 39, 0.06), 10, 0, 0, 2);
+}
