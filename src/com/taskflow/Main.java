@@ -750,6 +750,10 @@ public final class Main extends Application {
         }
 
         Db db;
+        // 更新后的数据衔接：必须在开库之前跑——库坏了要先换回来，不然下面 init() 直接炸。
+        // 平时没有更新标记，这里是一次空转。
+        com.taskflow.update.DataRestore.Result restored =
+                com.taskflow.update.DataRestore.applyIfPending(paths.root());
         try {
             db = new Db(paths.dbFile());
             db.init();
@@ -859,6 +863,22 @@ public final class Main extends Application {
                 + " scene=" + (int) scene.getWidth() + "x" + (int) scene.getHeight());
         // 页脚亮出「启动 x.xs」，鼠标停上去看这次慢在哪一段
         root.showBootCost();
+        // 更新后的第一次启动：数据到底是"原样接上"还是"从备份恢复来的"，必须当面说一句。
+        // 不说的话，用户每次升级都在担心"我的数据还在吗"，只能自己去翻库。
+        if (!automation && restored != null) {
+            if (restored.restored()) {
+                com.taskflow.ui.Tray.notify("已升级到 " + TITLE.substring(TITLE.indexOf('V')),
+                        "更新前的数据已自动恢复（原因：" + restored.detail() + "）。\n"
+                                + "原库没有删除，留作备份，可在数据目录里找到。");
+            } else if (restored.outcome() == com.taskflow.update.DataRestore.Outcome.INTACT) {
+                com.taskflow.ui.Tray.notify("已升级到 " + TITLE.substring(TITLE.indexOf('V')),
+                        "数据完好，已原样接上，不需要恢复。");
+            } else if (restored.failed()) {
+                com.taskflow.ui.Tray.notify("升级后数据没有接上",
+                        restored.detail() + "\n备份位置：" + restored.backup()
+                                + "\n可以进「备份还原」手动还原。");
+            }
+        }
         if (windowState != null) {
             windowState.bindSave(stage);
         }

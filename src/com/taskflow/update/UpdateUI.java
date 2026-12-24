@@ -232,7 +232,8 @@ public final class UpdateUI {
         a.setHeaderText("V" + r.version() + " 已经下载好了");
         a.setContentText("点「立即安装」后：程序关闭 → 覆盖原目录 → 自动重新打开。\n"
                 + "整个过程十几秒，不要手动去开程序。\n\n"
-                + "更新前会自动把数据库备份到数据目录的 backup 文件夹。");
+                + "更新前会把数据库备份到数据目录的 backup 文件夹；"
+                + "新版本第一次启动时会自动核对数据，万一没接上会直接从这份备份恢复。");
         ButtonType go = new ButtonType("立即安装", ButtonBar.ButtonData.OK_DONE);
         ButtonType later = new ButtonType("稍后（保留安装包）", ButtonBar.ButtonData.CANCEL_CLOSE);
         a.getButtonTypes().setAll(go, later);
@@ -243,10 +244,13 @@ public final class UpdateUI {
         }
 
         Path appDir = Updater.appDir();
-        Updater.backupDb(dataDir, r.version());
+        Path backup = Updater.backupDb(dataDir, r.version());
+        // 记下备份位置：新版本第一次启动时按它核对/恢复数据（脚本看不到数据目录，进程自己知道）
+        UpdateState.markPendingRestore(backup, r.version());
         try {
             Updater.applyAndRestart(appDir, zip);
         } catch (Exception e) {
+            UpdateState.clearPendingRestore();
             Dialogs.error("启动安装脚本失败：" + rootMessage(e));
             return;
         }

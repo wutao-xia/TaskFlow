@@ -19,6 +19,9 @@ public final class UpdateState {
     private static final String KEY_LAST_CHECK = "lastCheck";
     private static final String KEY_SNOOZE = "snooze";
     private static final String KEY_UPDATED_TO = "updatedTo";
+    /** 更新前那份备份的落点：下一个版本第一次启动时按它恢复数据。 */
+    private static final String KEY_PENDING_BACKUP = "pendingBackup";
+    private static final String KEY_PENDING_VERSION = "pendingVersion";
 
     private UpdateState() {
     }
@@ -91,6 +94,41 @@ public final class UpdateState {
     public static void clearSnooze() {
         Properties p = load();
         p.remove(KEY_SNOOZE);
+        save(p);
+    }
+
+    /**
+     * 记下「更新前备份在哪、要更新到哪个版本」。
+     *
+     * <p>为什么不在安装脚本里搬数据：脚本只能看到程序目录，看不到用户把数据目录挪到哪了
+     * （可能在 D 盘、U 盘、网盘）；而进程退出前自己知道真实路径，写在这里最准。
+     */
+    public static void markPendingRestore(Path backup, String version) {
+        Properties p = load();
+        p.setProperty(KEY_PENDING_BACKUP, backup == null ? "" : backup.toString());
+        p.setProperty(KEY_PENDING_VERSION, version == null ? "" : version);
+        save(p);
+    }
+
+    public static String pendingBackup() {
+        return load().getProperty(KEY_PENDING_BACKUP, "");
+    }
+
+    public static String pendingVersion() {
+        return load().getProperty(KEY_PENDING_VERSION, "");
+    }
+
+    /** 恢复动作走完（成功、无需恢复、失败）都要清掉，否则每次启动都会重复处理。 */
+    public static void clearPendingRestore() {
+        Properties p = load();
+        p.remove(KEY_PENDING_BACKUP);
+        p.remove(KEY_PENDING_VERSION);
+        save(p);
+    }
+
+    public static void setUpdatedTo(String version) {
+        Properties p = load();
+        p.setProperty(KEY_UPDATED_TO, version == null ? "" : version);
         save(p);
     }
 }
