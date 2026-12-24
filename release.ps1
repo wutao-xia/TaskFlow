@@ -32,10 +32,11 @@ if ($now -ne $Version) {
 Write-Host "version: $Version (原 $now)"
 
 # ---- 1. 工作区必须是干净的，免得把没测完的半成品发出去 ----
-$dirty = git status --porcelain
+# update.txt 是本脚本自己要重新生成并提交的，不算"脏"。
+$dirty = git status --porcelain | Where-Object { $_ -notmatch '(\?\?| M)\s+update\.txt$' }
 if ($dirty -and -not $DryRun) {
     Write-Host '!! 工作区有未提交改动：'
-    Write-Host $dirty
+    Write-Host ($dirty -join "`n")
     throw '请先提交（或确认这些改动要一起发），再发版'
 }
 
