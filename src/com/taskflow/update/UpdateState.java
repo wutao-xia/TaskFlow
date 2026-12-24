@@ -23,12 +23,16 @@ public final class UpdateState {
     private UpdateState() {
     }
 
-    private static Path file() {
+    /** 更新相关的本地状态目录（%LOCALAPPDATA%\TaskFlow）。 */
+    public static Path stateDir() {
         String base = System.getenv("LOCALAPPDATA");
-        Path dir = (base == null || base.isBlank())
+        return (base == null || base.isBlank())
                 ? Path.of(System.getProperty("user.home"), ".taskflow")
                 : Path.of(base, "TaskFlow");
-        return dir.resolve("update-state.properties");
+    }
+
+    private static Path file() {
+        return stateDir().resolve("update-state.properties");
     }
 
     private static Properties load() {

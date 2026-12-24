@@ -43,20 +43,26 @@ public final class UpdateChecker {
     private static final String UA = "TaskFlow-Updater";
 
     /**
-     * 版本清单的读取地址，按顺序试。
+     * 版本清单的读取地址，按顺序试（实测过的组合，2026-12）。
      *
      * <p>为什么不直接用 GitHub API：未认证调用只有 60 次/小时/**出口 IP**，
      * 国内宽带大量走运营商大 NAT，同一个出口上几十个人一刷就没了，
      * 用户看到的就是"检查更新失败"。所以主路径改成读仓库里的纯文本 update.txt，
-     * 由 jsDelivr（有国内节点）和 raw 分发，都无限流；API 只作最后兜底。
+     * 由 jsDelivr（多域名轮换）和 raw 分发，都无限流；API 只作最后兜底。
+     *
+     * <p>这几个域名在实测里都会间歇性 TLS 握手失败（手抖式干扰），所以是多个并列 + 顺序重试，
+     * 不是"一个主源多个备用"。
      */
     private static final List<String> STATIC_SOURCES = List.of(
             "https://cdn.jsdelivr.net/gh/" + OWNER + "/" + REPO + "@main/update.txt",
-            "https://raw.githubusercontent.com/" + OWNER + "/" + REPO + "/main/update.txt");
+            "https://raw.githubusercontent.com/" + OWNER + "/" + REPO + "/main/update.txt",
+            "https://gh-proxy.com/https://raw.githubusercontent.com/" + OWNER + "/" + REPO + "/main/update.txt",
+            "https://fastly.jsdelivr.net/gh/" + OWNER + "/" + REPO + "@main/update.txt",
+            "https://gcore.jsdelivr.net/gh/" + OWNER + "/" + REPO + "@main/update.txt");
 
-    /** 下载地址前缀：空串表示直连 GitHub；反代只是兜底，失败自动换下一个。 */
+    /** 下载地址前缀：空串=直连 GitHub；反代是兜底（ghfast 实测握手被掐，不要加回来）。 */
     private static final List<String> PREFIXES =
-            List.of("", "https://ghfast.top/", "https://gh-proxy.com/");
+            List.of("", "https://gh-proxy.com/", "https://ghproxy.net/");
 
     private static final Pattern ZIP_URL = Pattern.compile(
             "\"browser_download_url\"\\s*:\\s*\"([^\"]+?-win[^\"]*?\\.zip)\"");
@@ -75,11 +81,12 @@ public final class UpdateChecker {
 
     /** 当前版本；不是打包形态（源码运行且没给 -Dtaskflow.version）时返回 null。 */
     public static String currentVersion() {
-        String v = System.getProperty("jpackage.app-version");
+        // 显式覆盖优先（测试/调试时可以模拟旧版本），否则用 jpackage 注入的真实版本
+        String v = System.getProperty("taskflow.version");
         if (v != null && !v.isBlank()) {
             return v.trim();
         }
-        v = System.getProperty("taskflow.version");
+        v = System.getProperty("jpackage.app-version");
         return (v == null || v.isBlank()) ? null : v.trim();
     }
 

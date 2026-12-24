@@ -1223,11 +1223,6 @@ public final class Main extends Application {
     }
 
     public static void main(String[] args) {
-        // 版本号的兜底来源：jpackage 打包后会注入 jpackage.app-version（更权威），
-        // 源码直跑时用这里的常量，更新检查才不会因为"读不到版本"而停摆。
-        if (System.getProperty("taskflow.version") == null) {
-            System.setProperty("taskflow.version", com.taskflow.ui.AboutWindow.VERSION);
-        }
         // 必须在 JavaFX 起来之前把 AWT 的字体管理器初始化掉。
         // 反过来的话（JavaFX 先起、AWT 后起），托盘右键菜单里的中文会全部渲染成空心方框 ——
         // JavaFX 的字体工厂接管了字体回落链，AWT 拿不到中文字形。

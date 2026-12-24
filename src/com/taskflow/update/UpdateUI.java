@@ -51,8 +51,13 @@ public final class UpdateUI {
             UpdateChecker.Release r = null;
             try {
                 r = UpdateChecker.check();
-            } catch (Exception ignore) {
-                // 启动时静默失败：今天网络不通，明天再试
+                log("auto check ok, current=" + UpdateChecker.currentVersion()
+                        + ", latest=" + (r == null ? "(none)" : r.version()));
+            } catch (Exception e) {
+                // 启动时静默失败：今天网络不通，明天再试（但要留痕，否则永远查不出为什么没提示）
+                log("auto check failed: " + e);
+                UpdateState.markChecked();
+                return;
             }
             UpdateState.markChecked();
             final UpdateChecker.Release rel = r;
@@ -60,12 +65,15 @@ public final class UpdateUI {
                 return;
             }
             if (rel.version().equals(UpdateState.snoozed())) {
+                log("skip: version " + rel.version() + " was snoozed");
                 return;
             }
             Platform.runLater(() -> {
                 if (owner == null || !owner.isShowing()) {
+                    log("skip prompt: owner not showing");
                     return;
                 }
+                log("prompting version " + rel.version());
                 offer(owner, dataDirFinal, rel, false);
             });
         }, "taskflow-update-check");
@@ -291,6 +299,23 @@ public final class UpdateUI {
             return new com.taskflow.db.AppPaths().root();
         } catch (Throwable e) {
             return null;
+        }
+    }
+
+    /** 更新模块自己的流水账：排查"为什么不提示"时只能靠它（javaw 没有控制台）。 */
+    private static void log(String msg) {
+        try {
+            Path dir = UpdateState.stateDir();
+            java.nio.file.Files.createDirectories(dir);
+            String line = java.time.LocalDateTime.now()
+                    .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
+                    + "  " + msg + System.lineSeparator();
+            java.nio.file.Files.writeString(dir.resolve("update.log"), line,
+                    java.nio.charset.StandardCharsets.UTF_8,
+                    java.nio.file.StandardOpenOption.CREATE,
+                    java.nio.file.StandardOpenOption.APPEND);
+        } catch (Throwable ignore) {
+            // 日志写不了不能影响更新
         }
     }
 }
