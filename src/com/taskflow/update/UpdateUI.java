@@ -68,6 +68,12 @@ public final class UpdateUI {
                 log("skip: version " + rel.version() + " was snoozed");
                 return;
             }
+            // 这个版本装过一次、结果起不来（脚本已经退回旧版）：自动检查不再推它。
+            // 不这么做的话，回滚一次就变成"提示更新 -> 装 -> 起不来 -> 退回 -> 又提示"的死循环。
+            if (rel.version().equals(UpdateState.skippedVersion())) {
+                log("skip: version " + rel.version() + " failed to boot before");
+                return;
+            }
             Platform.runLater(() -> {
                 if (owner == null || !owner.isShowing()) {
                     log("skip prompt: owner not showing");
@@ -131,7 +137,8 @@ public final class UpdateUI {
                         + "更新后自动核对并接入更新前备份的数据。",
                 "https://example.com/TaskFlow-0.0.3-win-x64.zip",
                 57_900_000L,
-                java.time.OffsetDateTime.now().toString());
+                java.time.OffsetDateTime.now().toString(),
+                "");
         offer(owner, dataDir, fake, true);
     }
 
@@ -182,6 +189,11 @@ public final class UpdateUI {
             // 手动点的「稍后」只跳这一次；启动时弹的「稍后」按版本记住
             UpdateState.snooze(r.version());
         }
+    }
+
+    /** 把一行流水账记进 update.log（给更新模块以外的地方用，比如回滚检测）。 */
+    public static void logEvent(String msg) {
+        log(msg);
     }
 
     private static void download(Window owner, Path dataDir, UpdateChecker.Release r) {
@@ -283,8 +295,12 @@ public final class UpdateUI {
         Path backup = Updater.backupDb(dataDir, r.version());
         // 记下备份位置：新版本第一次启动时按它核对/恢复数据（脚本看不到数据目录，进程自己知道）
         UpdateState.markPendingRestore(backup, r.version());
+        // 也记下"这次装的是哪一版"：万一它起不来、脚本把旧版退回来了，
+        // 下次启动要靠这个知道该把哪个版本拉黑，不然会一直推同一个装不上的版本。
+        UpdateState.markAttempt(r.version());
+        UpdateState.markChecked();
         try {
-            Updater.applyAndRestart(appDir, zip);
+            Updater.applyAndRestart(appDir, zip, UpdateChecker.currentVersion());
         } catch (Exception e) {
             UpdateState.clearPendingRestore();
             Dialogs.error("启动安装脚本失败：" + rootMessage(e));

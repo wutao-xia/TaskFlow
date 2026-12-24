@@ -85,8 +85,13 @@ public final class UpdateChecker {
      * <p>size 只用于进度条估算，拿不到就是 0；{@code published} 是这版的发布时间
      * （清单里写 {@code date=}，兜底走 API 时用 published_at），拿不到就是空串——
      * 用户看到一个"什么时候发的"比只看到版本号更能判断要不要现在装。
+     *
+     * <p>{@code sha256} 是安装包摘要（清单里写 {@code sha256=}）。有它就必须对得上：
+     * 反代和 jsDelivr 都可能给你一个旧包或错误页，光靠"zip 里有没有 TaskFlow.exe"
+     * 分辨不出"旧版本"和"被截断的压缩包"。空串表示这份清单没提供摘要（走 API 兜底时就是空的）。
      */
-    public record Release(String version, String notes, String url, long size, String published) {
+    public record Release(String version, String notes, String url, long size, String published,
+                          String sha256) {
 
         /** 发布时间的展示形态：2026-12-25 00:30（UTC+8）；解析不了就原样返回。 */
         public String publishedText() {
@@ -240,7 +245,7 @@ public final class UpdateChecker {
             size = 0;
         }
         return new Release(ver, p.getProperty("notes", ""), url, size,
-                p.getProperty("date", ""));
+                p.getProperty("date", ""), p.getProperty("sha256", "").trim());
     }
 
     /** 下载安装包到临时文件，返回路径。取消时抛 CancellationException。阻塞方法。 */
@@ -253,6 +258,16 @@ public final class UpdateChecker {
                 fetch(url, tmp, r.size(), pct, cancelled);
                 if (!isAppImageZip(tmp)) {
                     throw new IOException("下载内容不是 TaskFlow 安装包（镜像可能返回了错误页）");
+                }
+                // 摘要对不上就别装：宁可让用户再点一次，也不能把旧版/残缺包覆盖上去。
+                // 清单里没写摘要（API 兜底）时跳过这一步，不当成失败。
+                String want = r.sha256();
+                if (want != null && !want.isBlank()) {
+                    String got = sha256(tmp);
+                    if (!want.equalsIgnoreCase(got)) {
+                        throw new IOException("安装包校验不一致（期望 " + want.substring(0, Math.min(12, want.length()))
+                                + "…，实际 " + got.substring(0, 12) + "…），可能拿到的是旧包或残缺文件");
+                    }
                 }
                 return tmp;
             } catch (CancellationException ce) {
@@ -296,6 +311,25 @@ public final class UpdateChecker {
         }
     }
 
+    /** 文件的 SHA-256（小写十六进制）。算不出来返回空串，调用方按"没摘要"处理。 */
+    public static String sha256(Path file) {
+        try (InputStream in = Files.newInputStream(file)) {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[1 << 16];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                md.update(buf, 0, n);
+            }
+            StringBuilder sb = new StringBuilder(64);
+            for (byte b : md.digest()) {
+                sb.append(String.format("%02x", b));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     /** 是不是 jpackage app-image 打出来的包：根下必须有 TaskFlow.exe。 */
     private static boolean isAppImageZip(Path zip) {
         try (ZipFile zf = new ZipFile(zip.toFile())) {
@@ -334,7 +368,7 @@ public final class UpdateChecker {
             }
         }
         return new Release(ver, notes == null ? "" : notes, url, size,
-                jsonString(json, "published_at"));
+                jsonString(json, "published_at"), "");
     }
 
     /** 取 "key":"value" 的 value，处理常见 JSON 转义。找不到返回 null。 */

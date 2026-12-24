@@ -22,6 +22,10 @@ public final class UpdateState {
     /** 更新前那份备份的落点：下一个版本第一次启动时按它恢复数据。 */
     private static final String KEY_PENDING_BACKUP = "pendingBackup";
     private static final String KEY_PENDING_VERSION = "pendingVersion";
+    /** 这次点了「立即安装」准备装的版本，用来在回滚之后知道"失败的是哪一版"。 */
+    private static final String KEY_ATTEMPT = "attemptVersion";
+    /** 装过但起不来的版本：自动检查时不再反复推它（否则回滚一次就陷入死循环）。 */
+    private static final String KEY_SKIP = "skipVersion";
 
     private UpdateState() {
     }
@@ -130,5 +134,37 @@ public final class UpdateState {
         Properties p = load();
         p.setProperty(KEY_UPDATED_TO, version == null ? "" : version);
         save(p);
+    }
+
+    /** 记下"这次要装哪个版本"。回滚后靠它知道失败的是哪一版。 */
+    public static void markAttempt(String version) {
+        Properties p = load();
+        p.setProperty(KEY_ATTEMPT, version == null ? "" : version);
+        save(p);
+    }
+
+    public static String attemptedVersion() {
+        return load().getProperty(KEY_ATTEMPT, "");
+    }
+
+    /** 把某个版本标成"装过但起不来"，自动检查不再推它。 */
+    public static void markSkip(String version) {
+        Properties p = load();
+        p.setProperty(KEY_SKIP, version == null ? "" : version);
+        save(p);
+    }
+
+    public static String skippedVersion() {
+        return load().getProperty(KEY_SKIP, "");
+    }
+
+    /** 用户手动装了更新的版本，旧的黑名单就作废了。 */
+    public static void clearSkipIfBelow(String version) {
+        String skip = skippedVersion();
+        if (!skip.isBlank() && version != null && UpdateChecker.compare(version, skip) >= 0) {
+            Properties p = load();
+            p.remove(KEY_SKIP);
+            save(p);
+        }
     }
 }

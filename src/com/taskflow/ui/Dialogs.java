@@ -100,7 +100,7 @@ public final class Dialogs {
         Alert a = attach(new Alert(Alert.AlertType.WARNING));
         a.setTitle("提示");
         a.setHeaderText(null);
-        a.setContentText(message);
+        setBody(a, message);
         a.showAndWait();
     }
 
@@ -108,8 +108,35 @@ public final class Dialogs {
         Alert a = attach(new Alert(Alert.AlertType.INFORMATION));
         a.setTitle("提示");
         a.setHeaderText(null);
-        a.setContentText(message);
+        setBody(a, message);
         a.showAndWait();
+    }
+
+    /**
+     * 把多行文本完整放进弹窗。
+     *
+     * <p>不能用 {@code setContentText}：Alert 默认那个文本控件在行数多的时候会按"够用就行"
+     * 给高度，末尾直接变成省略号。实测"上一版没能启动…"这类长说明只显示到一半，
+     * 用户看不到"数据备份在哪"和"日志在哪"—— 恰恰是最需要的两句。
+     * 这里换成自己换行的 Label，并按最长一行估宽度，短提示也不会被撑成一个大白框。
+     */
+    private static void setBody(Alert a, String message) {
+        javafx.scene.control.Label body = new javafx.scene.control.Label(message == null ? "" : message);
+        body.setWrapText(true);
+        int longest = 0;
+        for (String line : String.valueOf(message).split("\n")) {
+            // 中文字符按 1 个宽度算，ASCII 按 0.55 估，够用即可
+            int w = 0;
+            for (int i = 0; i < line.length(); i++) {
+                w += line.charAt(i) < 128 ? 1 : 2;
+            }
+            longest = Math.max(longest, w);
+        }
+        double width = Math.min(760, Math.max(300, longest * 7.0 + 40));
+        body.setPrefWidth(width);
+        body.setMaxWidth(width);
+        body.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
+        a.getDialogPane().setContent(body);
     }
 
     /** 是 / 否确认，默认返回 false。 */
@@ -117,7 +144,7 @@ public final class Dialogs {
         Alert a = attach(new Alert(Alert.AlertType.CONFIRMATION));
         a.setTitle("确认");
         a.setHeaderText(null);
-        a.setContentText(message);
+        setBody(a, message);
         return a.showAndWait().filter(bt -> bt == javafx.scene.control.ButtonType.OK).isPresent();
     }
 

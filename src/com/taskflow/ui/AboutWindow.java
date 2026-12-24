@@ -103,6 +103,10 @@ public final class AboutWindow {
                         "升级不动数据：任务数据在你的电脑上（默认 Documents\\TaskFlow），"
                                 + "和程序目录分开放，换版本、覆盖安装都不会碰它；更新前还会先备份一份数据库。",
                         "升级前建议先备份：顶栏「备份还原 ▸ 备份」一键备数据库和附件，出问题能原地还原。",
+                        "装不上的情况：Windows 第一次运行会弹「Windows 已保护你的电脑」，这是没买代码签名证书的正常表现"
+                                + "（个人项目买不起每年几千的证书）。点「更多信息 → 仍要运行」即可，程序本身不联网上传任何东西。"
+                                + "万一新版装好起不来，替换脚本会在一分钟内自动退回上一版，并告诉你退回了哪个版本 —— "
+                                + "不会把程序搞成一个打不开的空壳。",
                         "它联网吗：任务数据一个字节都不外传。只有两个动作会联网 —— 检查更新（读版本清单，"
                                 + "域名 raw.githubusercontent.com / gh-proxy.com / cdn.jsdelivr.net 等镜像）与下载新版"
                                 + "（github.com 的 Releases）；另外就是你主动点仓库链接时会打开浏览器。",
@@ -110,6 +114,7 @@ public final class AboutWindow {
                                 + "单机版一直免费，不会变成「先用后收费」。"),
                 List.of(
                         new Link("检查新版本", ACT_CHECK_UPDATE),
+                        new Link("复制诊断信息", "", () -> copyDiagnostics(dataDir)),
                         new Link("开源仓库", REPO_URL),
                         new Link("看功能手册", "")));
         show(stage, page);
@@ -142,7 +147,10 @@ public final class AboutWindow {
     // ---------------- 通用窗体 ----------------
 
     /** 说明页底部的一个链接按钮；url 留空表示"看功能手册"。 */
-    private record Link(String title, String url) {
+    private record Link(String title, String url, Runnable action) {
+        Link(String title, String url) {
+            this(title, url, null);
+        }
     }
 
     /** 说明类页面：大标题 + 副标题 + 若干段落 + 底部链接按钮。 */
@@ -168,7 +176,9 @@ public final class AboutWindow {
                 Button b = new Button(k.title());
                 b.getStyleClass().add("btn-ghost");
                 b.setOnAction(e -> {
-                    if (ACT_CHECK_UPDATE.equals(k.url())) {
+                    if (k.action() != null) {
+                        k.action().run();
+                    } else if (ACT_CHECK_UPDATE.equals(k.url())) {
                         com.taskflow.update.UpdateUI.checkManually(Dialogs.ownerWindow(), null);
                     } else if (k.url() == null || k.url().isBlank()) {
                         openManual(null, null);
@@ -258,6 +268,54 @@ public final class AboutWindow {
             // 落到下面的提示
         }
         Dialogs.info("这台机器打不开浏览器，地址是：\n" + url);
+    }
+
+    /**
+     * 把排查要用的东西拼成一段文本塞进剪贴板。
+     *
+     * <p>用户报故障时最常发生的是"就说一句用不了"，来回问五六轮。这里把版本、系统、
+     * 目录、更新日志一次给全，粘贴即可，而且不含任何任务内容（只有路径和版本）。
+     */
+    private static void copyDiagnostics(Path dataDir) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("TaskFlow ").append(VERSION).append('\n');
+        sb.append("时间: ").append(java.time.LocalDateTime.now()
+                .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))).append('\n');
+        sb.append("系统: ").append(System.getProperty("os.name", "?")).append(' ')
+                .append(System.getProperty("os.version", "?")).append(' ')
+                .append(System.getProperty("os.arch", "?")).append('\n');
+        sb.append("Java: ").append(System.getProperty("java.version", "?")).append('\n');
+        sb.append("程序目录: ").append(String.valueOf(com.taskflow.update.Updater.appDir())).append('\n');
+        sb.append("数据目录: ").append(dataDir == null ? "?" : dataDir.toString()).append('\n');
+        Path st = com.taskflow.update.UpdateState.stateDir();
+        sb.append("状态目录: ").append(st).append('\n');
+        sb.append("---- update-state.properties ----\n")
+                .append(tailOf(st.resolve("update-state.properties"), 40));
+        sb.append("---- update.log（末尾 40 行）----\n")
+                .append(tailOf(st.resolve("update.log"), 40));
+        try {
+            javafx.scene.input.ClipboardContent cc = new javafx.scene.input.ClipboardContent();
+            cc.putString(sb.toString());
+            javafx.scene.input.Clipboard.getSystemClipboard().setContent(cc);
+            Dialogs.info("诊断信息已复制到剪贴板（" + sb.length() + " 字）。\n"
+                    + "粘到反馈里就行 —— 里面只有版本、路径和更新日志，没有任务内容。");
+        } catch (Exception e) {
+            Dialogs.info("复制到剪贴板失败，把下面这段发过来也一样：\n\n" + sb);
+        }
+    }
+
+    private static String tailOf(Path f, int lines) {
+        try {
+            if (!java.nio.file.Files.isRegularFile(f)) {
+                return "（没有这个文件）\n";
+            }
+            java.util.List<String> all =
+                    java.nio.file.Files.readAllLines(f, java.nio.charset.StandardCharsets.UTF_8);
+            int from = Math.max(0, all.size() - lines);
+            return String.join("\n", all.subList(from, all.size())) + "\n";
+        } catch (Exception e) {
+            return "（读取失败：" + e.getMessage() + "）\n";
+        }
     }
 
     // ---------------- 手册：左树右详情 ----------------

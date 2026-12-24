@@ -70,6 +70,7 @@ public final class Updater {
             String stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
             Path dst = dir.resolve("taskflow-pre-" + newVersion + "-" + stamp + ".db");
             Files.copy(db, dst, StandardCopyOption.REPLACE_EXISTING);
+            pruneBackups(dir, 20);
             return dst;
         } catch (Exception e) {
             return null;
@@ -77,10 +78,39 @@ public final class Updater {
     }
 
     /**
+     * 只保留最近 N 份「更新前自动备份」。
+     *
+     * <p>每次自动更新都会新增一份 180KB 左右的库，一年下来几十份，用户既不会删也不会用上
+     * 那么老的。只动 {@code taskflow-pre-*} 这一种文件，用户自己做的备份一律不碰。
+     */
+    private static void pruneBackups(Path dir, int keep) {
+        try (var s = Files.list(dir)) {
+            var olds = s.filter(p -> {
+                        String n = p.getFileName().toString();
+                        return n.startsWith("taskflow-pre-") && n.endsWith(".db");
+                    })
+                    .sorted(java.util.Comparator.comparing(
+                            (Path p) -> p.getFileName().toString()).reversed())
+                    .toList();
+            for (int i = keep; i < olds.size(); i++) {
+                try {
+                    Files.deleteIfExists(olds.get(i));
+                } catch (Exception ignore) {
+                    // 删不掉就留着，不占多少地方
+                }
+            }
+        } catch (Exception ignore) {
+            // 清理失败不影响备份本身
+        }
+    }
+
+    /**
      * 生成并启动替换脚本，然后调用方应立刻退出进程（脚本在等它消失）。
      * 用 wscript 以隐藏窗口方式拉起，避免弹黑框。
+     *
+     * @param oldVersion 当前版本号，仅用于回滚提示里告诉用户"退回到哪一版"
      */
-    public static void applyAndRestart(Path appDir, Path zip) throws IOException {
+    public static void applyAndRestart(Path appDir, Path zip, String oldVersion) throws IOException {
         if (appDir == null || !Files.isDirectory(appDir)) {
             throw new IOException("拿不到程序目录，无法自动覆盖安装");
         }
@@ -99,10 +129,11 @@ public final class Updater {
                 + "q = Chr(34)\r\n"
                 + "cmd = q & " + q + bat + q + " & q & " + q + " " + q
                 + " & q & " + q + appDir + q + " & q & " + q + " " + q
-                + " & q & " + q + zip + q + " & q\r\n"
+                + " & q & " + q + zip + q + " & q & " + q + " " + q
+                + " & q & " + q + (oldVersion == null ? "" : oldVersion) + q + " & q\r\n"
                 + "sh.Run cmd, 0, False\r\n";
         Files.writeString(vbs, script, StandardCharsets.UTF_8);
-        log("apply start: app=" + appDir + " zip=" + zip);
+        log("apply start: app=" + appDir + " zip=" + zip + " from=" + oldVersion);
         log("apply vbs: " + vbs);
 
         try {
@@ -130,11 +161,12 @@ public final class Updater {
         }
     }
 
-    /** 启动时清场：上次更新留下的旧目录、残留的临时包和脚本。 */
+    /** 启动时清场：上次更新留下的中间目录、残留的临时包和脚本。 */
     public static void cleanup(Path appDir) {
         if (appDir != null) {
+            // 只清 _new（解压到一半的残件）。_old 不在这里删 —— 它要留到
+            // BootGuard.markBooted 确认这版真能起来之后才回收，删早了就没法回滚。
             String base = appDir.getFileName().toString();
-            deleteTree(appDir.resolveSibling(base + "_old"));
             deleteTree(appDir.resolveSibling(base + "_new"));
         }
         try (var s = Files.list(Path.of(System.getProperty("java.io.tmpdir")))) {
@@ -145,6 +177,17 @@ public final class Updater {
         } catch (Exception ignore) {
             // 临时目录不可枚举就算了，不影响主流程
         }
+    }
+
+    /** 新版确认启动成功后，回收上一版目录（替换脚本也会删，这里兜住脚本被杀掉的情况）。 */
+    public static void dropPreviousCopy() {
+        Path appDir = appDir();
+        if (appDir == null) {
+            return;
+        }
+        String base = appDir.getFileName().toString();
+        deleteTree(appDir.resolveSibling(base + "_old"));
+        deleteTree(appDir.resolveSibling(base + "_new"));
     }
 
     private static void deleteTree(Path p) {
@@ -168,16 +211,24 @@ public final class Updater {
     }
 
     /**
-     * 替换脚本。参数：1=应用目录 2=新包 zip。
+     * 替换脚本。参数：1=应用目录 2=新包 zip 3=当前（旧）版本号（只用于回滚提示）。
      * 只写英文：cmd 的代码页在中文系统上是 936，脚本里写中文会乱码。
+     *
+     * <p>关键一段是最后的等待：新版本起来后会写 booted.properties（BootGuard），
+     * 一分钟内没等到就认定它起不来，删掉坏目录、把 _old 换回去、再启动旧版并留一张字条。
+     * 这一步是整个自动更新里唯一能救命的环节，不要图省事删掉。
      */
     private static final String APPLY_BAT = """
             @echo off
             setlocal enabledelayedexpansion
             set "APP=%~1"
             set "ZIP=%~2"
+            set "OLDVER=%~3"
             set "NEW=%APP%_new"
             set "OLD=%APP%_old"
+            set "SD=%LOCALAPPDATA%\\TaskFlow"
+            set "BOOT=%SD%\\booted.properties"
+            set "RBFLAG=%SD%\\rollback.flag"
 
             rem --- wait for the running instance to disappear (max ~2min) ---
             set /a W=0
@@ -208,10 +259,38 @@ public final class Updater {
             :moved
 
             move "%NEW%" "%APP%" || goto restore
+
+            rem --- clear the boot stamp, then start the new build ---
+            if not exist "%SD%" mkdir "%SD%"
+            del /q "%BOOT%" >nul 2>nul
+            del /q "%RBFLAG%" >nul 2>nul
             start "" "%APP%\\TaskFlow.exe"
+
+            rem --- wait up to ~60s for the new build to report "window is up" ---
+            set /a S=0
+            :waitboot
+            if exist "%BOOT%" goto ok
+            set /a S+=1
+            if !S! GEQ 60 goto rollback
+            ping -n 2 127.0.0.1 >nul
+            goto waitboot
+
+            :ok
             rd /s /q "%OLD%" >nul 2>nul
             del /q "%ZIP%" >nul 2>nul
             exit /b 0
+
+            rem --- new build never came up: put the old one back ---
+            :rollback
+            if not exist "%OLD%" goto ok
+            taskkill /F /IM TaskFlow.exe >nul 2>nul
+            ping -n 3 127.0.0.1 >nul
+            if exist "%APP%" rd /s /q "%APP%"
+            move "%OLD%" "%APP%" || exit /b 3
+            echo %OLDVER%>"%RBFLAG%"
+            start "" "%APP%\\TaskFlow.exe"
+            del /q "%ZIP%" >nul 2>nul
+            exit /b 2
 
             :restore
             if exist "%OLD%" if not exist "%APP%" move "%OLD%" "%APP%"

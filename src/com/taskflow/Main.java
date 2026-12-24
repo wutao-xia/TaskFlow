@@ -845,11 +845,42 @@ public final class Main extends Application {
         // 后来的那个进程会写 .taskflow.wake 求唤，这边每 1.2 秒看一眼
         startWakeWatcher(stage);
         trace("stage.show");
+        // 告诉替换脚本"这版真的起来了"。它等不到这个文件就会把上一版目录换回来，
+        // 所以这行必须放在窗口已经显示之后、且不能被异常跳过。
+        try {
+            com.taskflow.update.BootGuard.markBooted(com.taskflow.update.UpdateChecker.currentVersion());
+        } catch (Throwable ignore) {
+            // 写不了最多让脚本按"起不来"处理，脚本侧有兜底判断
+        }
         // 上次更新可能留下改名失败的旧目录、没删掉的临时安装包，启动时顺手清掉
         try {
             com.taskflow.update.Updater.cleanup(com.taskflow.update.Updater.appDir());
         } catch (Throwable ignore) {
             // 清理失败不影响使用
+        }
+        // 上一次更新被判定"起不来"、脚本已经把旧版退回来了：这件事必须让用户知道，
+        // 而且必须赶在自动检查新版本之前处理 —— 否则会先弹出"发现新版本（就是刚装失败那版）"，
+        // 用户点了又失败，陷入循环。这里同时把它拉进跳过名单。
+        if (!automation) {
+            try {
+                String back = com.taskflow.update.BootGuard.takeRollbackNotice();
+                if (back != null) {
+                    String failed = com.taskflow.update.UpdateState.attemptedVersion();
+                    if (!failed.isBlank()) {
+                        com.taskflow.update.UpdateState.markSkip(failed);
+                    }
+                    com.taskflow.update.UpdateUI.logEvent("rollback detected: back to " + back
+                            + ", failed version=" + failed + " (已加入跳过名单)");
+                    com.taskflow.ui.Dialogs.info("上一版没能启动，已经自动退回"
+                            + (back.isBlank() ? "原来的版本" : " V" + back) + "。\n\n"
+                            + "数据没有动，更新前的数据库备份还在数据目录的 backup 文件夹里。\n"
+                            + (failed.isBlank() ? "" : "V" + failed + " 已标记为「装不上」，"
+                                    + "以后自动检查不会再推它；等作者发了修好的版本会正常提示。\n")
+                            + "日志在：" + com.taskflow.update.UpdateState.stateDir().resolve("update.log"));
+                }
+            } catch (Throwable ignore) {
+                // 提示失败不影响使用
+            }
         }
         // 每天查一次新版本：后台线程，有新版才弹，检查失败一律不打扰；自动化截图时不查
         if (!automation && !Boolean.getBoolean("taskflow.preview.checkUpdate")) {
@@ -1253,6 +1284,20 @@ public final class Main extends Application {
     }
 
     public static void main(String[] args) {
+        // 生产版里把测试钩子关死：-Dtaskflow.preview.*（弹假更新框、直接开某一页）和
+        // -Dtaskflow.version（伪造版本号，会让更新比对全错）只在加了 -Dtaskflow.dev=true
+        // 时才认。否则用户误抄一条参数，就会看到根本不存在的"新版本"。
+        if (!Boolean.getBoolean("taskflow.dev")) {
+            for (String k : new String[]{
+                    "taskflow.version",
+                    "taskflow.preview.about",
+                    "taskflow.preview.help",
+                    "taskflow.preview.helpMenu",
+                    "taskflow.preview.offer",
+                    "taskflow.preview.checkUpdate"}) {
+                System.clearProperty(k);
+            }
+        }
         // 必须在 JavaFX 起来之前把 AWT 的字体管理器初始化掉。
         // 反过来的话（JavaFX 先起、AWT 后起），托盘右键菜单里的中文会全部渲染成空心方框 ——
         // JavaFX 的字体工厂接管了字体回落链，AWT 拿不到中文字形。
