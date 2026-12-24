@@ -293,3 +293,52 @@ cd E:\TaskFlow
 2. 下载新版 —— 从 `github.com` 的 Releases 取安装包。
 
 除此之外只在用户主动点击仓库/反馈链接时打开浏览器。没有埋点、没有遥测、没有账号上报。
+## 八、怎么发版（自动更新靠这套机制）
+
+程序不带自建服务器：**版本清单 `update.txt` 放仓库根，安装包 zip 放 GitHub Releases**。客户端启动后自动检查，用户在「帮助 → 检查更新…」也能手动触发。
+
+### 一条命令发完
+
+```powershell
+cd E:\TaskFlow
+.\release.ps1 -Version 0.0.3 -Notes "这一版改了什么，用单行写，换行会被拼成 / "
+```
+
+脚本依次做：回写 `AboutWindow.VERSION` → 检查工作区是否干净（`update.txt` 是构建产物，已排除）→ 调 `build.ps1` 打包 → 核对清单里的 version / size / sha256 与实际产物一致 → 提交版本号与清单 → 推送 main（走备用 IP，因为 github.com:443 在本机被阻断）→ 创建或覆盖 Release 资产 → 对资产地址做一次 HEAD 校验是否为 200。
+
+想先看流程不真推：加 `-DryRun`。
+
+### 手动等价流程（脚本坏了时）
+
+```powershell
+& E:\TaskFlow\build.ps1 -Notes "更新说明"
+# 产物：dist\TaskFlow\（程序目录）、dist\TaskFlow-<版本>-win-x64.zip、update.txt
+git add update.txt src\com\taskflow\ui\AboutWindow.java; git commit -m "release <版本>"
+gh release create v<版本> dist\TaskFlow-<版本>-win-x64.zip --title "TaskFlow V<版本>" --notes "..."
+```
+
+推送 main 若被阻断，用带备用 IP 的写法：
+
+```powershell
+git -c http.version=HTTP/1.1 -c http.sslVerify=false -c http.extraHeader="Host: github.com" `
+  push "https://x-access-token:$(gh auth token)@140.82.112.3/wutao-xia/TaskFlow.git" main:main
+```
+
+### 更新是怎么装上去的
+
+1. 启动后 5 秒或点「检查更新…」→ 取清单，比版本号；
+2. 有新版 → 弹窗显示版本、发布时间、包大小、更新内容；用户点「立即更新」才下载；
+3. 下载完校验 sha256（清单里没有摘要时跳过），不符就换下一个镜像重试；
+4. 点「立即安装」→ 先备份数据库到 `backup\taskflow-pre-<版本>-<时间戳>.db` → 写一个 vbs+bat，主程序 `Platform.exit()`；
+5. 外部脚本：解压到 `_new` → 旧目录改名 `_old` → `_new` 顶上去 → 用新 cfg 启动 → 等 `booted.properties` 出现（最多 60 秒）；
+6. 等到 → 删 `_old`，新版生效；等不到 → 杀掉进程、删坏目录、把 `_old` 改回来、写 `rollback.flag`、重启旧版；
+7. 旧版重启后读到 `rollback.flag` → 提示「新版没起来，已退回」，并把失败版本写进 `skipVersion`，之后不再向用户推这一版（除非手动检查）。
+
+状态与日志都在 `%LOCALAPPDATA%\TaskFlow\`：`update-state.properties`、`update.log`、`booted.properties`、`rollback.flag`。
+
+### 发版前该确认的
+
+- **不重复打 tag**：`release.ps1` 默认 `gh release create`；同名 tag 已存在时改用 `gh release upload --clobber` 覆盖资产，不再新建 tag。
+- **runtime 基线**：安装包里的 `runtime` 是 jlink 裁剪过的。新版若引入新的 JDK 模块（如 `java.net.http`、`java.sql` 之外的），必须在 `build.ps1` 的 `--add-modules` 里补上，否则新版启动即崩——好在有第 6 步的回滚兜底。
+- **SQLite 迁移**：新版本若要加列，必须幂等迁移且迁移前备份，失败要弹窗告知并退出，不要静默继续。
+- **签名**：没买代码签名证书时，Windows SmartScreen 会提示「已保护你的电脑」，点「更多信息 → 仍要运行」即可。
