@@ -67,8 +67,11 @@ Copy-Item "$Lib\*.jar" $App
 
 Write-Host '[4/5] jlink runtime (trimmed)'
 Remove-SafeDir $Runtime 'runtime'
+# jdk.crypto.ec 必须显式带上：几乎所有 HTTPS 服务端都走 ECDHE，缺了这个模块
+# 打包后的程序连 TLS 握手都过不去（命令行用完整 JDK 却是好的，很容易查错方向）。
+# java.net.http 是自动更新检查用的。
 & "$Jdk\bin\jlink.exe" --module-path "$Jdk\jmods" `
-    --add-modules java.base,java.desktop,java.logging,java.management,java.naming,java.sql,java.xml,java.net.http,jdk.unsupported `
+    --add-modules java.base,java.desktop,java.logging,java.management,java.naming,java.sql,java.xml,java.net.http,jdk.crypto.ec,jdk.unsupported `
     --output $Runtime --strip-debug --compress zip-6 --no-header-files --no-man-pages
 if ($LASTEXITCODE -ne 0) { throw 'jlink failed' }
 

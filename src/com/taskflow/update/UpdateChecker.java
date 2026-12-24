@@ -97,20 +97,24 @@ public final class UpdateChecker {
             return null;
         }
         Exception firstErr = null;
+        java.util.List<String> errors = new java.util.ArrayList<>();
 
         // 1) 静态清单（无限流，优先）
         for (String src : STATIC_SOURCES) {
             try {
                 String text = get(src, 8);
                 if (text == null) {
+                    errors.add(host(src) + "=非200");
                     continue;
                 }
                 Release r = parseProperties(text);
                 if (r == null) {
+                    errors.add(host(src) + "=格式不对");
                     continue;
                 }
                 return compare(r.version(), cur) > 0 ? r : null;
             } catch (Exception e) {
+                errors.add(host(src) + "=" + brief(e));
                 if (firstErr == null) {
                     firstErr = e;
                 }
@@ -129,11 +133,26 @@ public final class UpdateChecker {
             }
             return compare(r.version(), cur) > 0 ? r : null;
         } catch (Exception e) {
+            errors.add("api=" + brief(e));
             if (firstErr == null) {
                 firstErr = e;
             }
         }
-        throw (firstErr != null) ? firstErr : new IOException("取不到版本信息");
+        throw new IOException("所有源都失败：" + String.join("; ", errors),
+                firstErr == null ? null : firstErr);
+    }
+
+    private static String host(String url) {
+        try {
+            return URI.create(url).getHost();
+        } catch (Exception e) {
+            return "?";
+        }
+    }
+
+    private static String brief(Exception e) {
+        String m = String.valueOf(e.getMessage());
+        return m.length() > 40 ? m.substring(0, 40) : m;
     }
 
     /** 取纯文本；非 200 返回 null。 */

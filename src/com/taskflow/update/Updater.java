@@ -92,15 +92,42 @@ public final class Updater {
 
         Path vbs = Files.createTempFile("taskflow-apply-", ".vbs");
         String q = "\"";
+        // 注意别写成 cmd /c "x.bat" "arg"：cmd 会把首尾引号当外层引号剥掉，
+        // 路径里有空格就断成两截（这个坑很隐蔽——手工在控制台里试却是好的）。
+        // 直接让 Shell 运行 .bat，参数按标准命令行解析，引号不会被二次加工。
         String script = "Set sh = CreateObject(" + q + "WScript.Shell" + q + ")\r\n"
                 + "q = Chr(34)\r\n"
-                + "cmd = " + q + "cmd /c " + q + " & q & " + q + bat + q + " & q & " + q + " " + q
+                + "cmd = q & " + q + bat + q + " & q & " + q + " " + q
                 + " & q & " + q + appDir + q + " & q & " + q + " " + q
                 + " & q & " + q + zip + q + " & q\r\n"
                 + "sh.Run cmd, 0, False\r\n";
         Files.writeString(vbs, script, StandardCharsets.UTF_8);
+        log("apply start: app=" + appDir + " zip=" + zip);
+        log("apply vbs: " + vbs);
 
-        new ProcessBuilder("wscript.exe", "//nologo", vbs.toString()).start();
+        try {
+            Process p = new ProcessBuilder("wscript.exe", vbs.toString()).start();
+            log("apply: wscript pid=" + p.pid());
+        } catch (Exception e) {
+            log("apply: cannot start wscript: " + e);
+            throw new IOException("无法启动替换脚本：" + e.getMessage(), e);
+        }
+    }
+
+    /** 更新流程的流水账，和 UpdateUI 写在同一个文件里。 */
+    private static void log(String msg) {
+        try {
+            Path dir = UpdateState.stateDir();
+            Files.createDirectories(dir);
+            String line = LocalDateTime.now()
+                    .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
+                    + "  " + msg + System.lineSeparator();
+            Files.writeString(dir.resolve("update.log"), line, StandardCharsets.UTF_8,
+                    java.nio.file.StandardOpenOption.CREATE,
+                    java.nio.file.StandardOpenOption.APPEND);
+        } catch (Exception ignore) {
+            // 日志写不了不能影响更新
+        }
     }
 
     /** 启动时清场：上次更新留下的旧目录、残留的临时包和脚本。 */

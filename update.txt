@@ -1,5 +1,5 @@
 version=0.0.2
-size=57853194
-sha256=05A74D22CBF5DB77E66B8A55A5650A15FCAFCDF1C96513A6FE16390B91C228EA
+size=57957346
+sha256=395F2E4AA2027DD9ED61A0988E82DC84321DB6FD81A9897B8FBDA3CDF01E1312
 url=https://github.com/wutao-xia/TaskFlow/releases/download/v0.0.2/TaskFlow-0.0.2-win-x64.zip
 notes=新增自动更新：启动每天查一次，帮助菜单可手动检查；下载带进度、可取消；下载完点立即安装，自动关闭覆盖重开；更新前自动备份数据库。
