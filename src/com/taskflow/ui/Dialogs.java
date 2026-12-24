@@ -3998,7 +3998,7 @@ public final class Dialogs {
         Dialog<ButtonType> d = new Dialog<>();
         d.initOwner(frontWindow());
         d.setTitle("数据体检");
-        d.setHeaderText("台账健康度：把“不影响用但拖后腿”的数据挑出来");
+        d.setHeaderText("数据健康度：把“不影响用但拖后腿”的数据挑出来");
         d.getDialogPane().setContent(box);
         d.getDialogPane().setPrefWidth(760);
         d.getDialogPane().setPrefHeight(400);

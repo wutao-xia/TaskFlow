@@ -85,7 +85,7 @@ public final class AboutWindow {
     }
 
     public static void openManual(Window owner, Path dataDir) {
-        Stage stage = newStage(owner, "功能介绍 · 任务台账 V" + VERSION, 1120, 780);
+        Stage stage = newStage(owner, "功能介绍 · 任务管理系统 V" + VERSION, 1120, 780);
 
         List<Doc> docs = loadDocs(dataDir);
         BorderPane root = new BorderPane();
@@ -98,7 +98,7 @@ public final class AboutWindow {
 
     /** 帮助 ▸ 免费升级：版本号、升级方式、检查新版本。 */
     public static void openUpgrade(Window owner, Path dataDir) {
-        Stage stage = newStage(owner, "免费升级 · 任务台账 V" + VERSION, 760, 560);
+        Stage stage = newStage(owner, "免费升级 · 任务管理系统 V" + VERSION, 760, 560);
         stage.setTitle("免费升级");
         Node page = page("免费升级",
                 "版本 " + VERSION + "  ·  永久免费：不订阅、不内购、没有广告、没有功能阉割版",
@@ -106,7 +106,7 @@ public final class AboutWindow {
                         "怎么升级：下载新版程序，覆盖到原来的目录（或解压到新目录直接把旧目录的数据库拷过去），"
                                 + "启动就是新版本。数据在你自己电脑上（默认 Documents\\TaskFlow），换版本不会动数据。",
                         "升级前建议先备份：顶栏「备份还原 ▸ 备份」一键备数据库和附件，出问题能原地还原。",
-                        "为什么免费还要做：这就是个自己每天用的台账，顺手做扎实了。以后的多用户版会有单独的授权方式，"
+                        "为什么免费还要做：这就是个自己每天用的任务管理系统，顺手做扎实了。以后的多用户版会有单独的授权方式，"
                                 + "单机版一直免费，不会变成「先用后收费」。",
                         "版本历史：V0.0.1（2026-12）首个对外版本 —— 任务 / 任务组 / 日历 / 时间线 / 看板 / 今日待办 / "
                                 + "日报年报 / 统计 / 回收站 / 附件中心 / 备份还原 / 人员名单 / 本地账号与个人中心 / 功能手册。"
@@ -140,7 +140,7 @@ public final class AboutWindow {
                         List.of(new Link("B端介绍页（占位）", CLOUD_B_URL),
                                 new Link("预约/反馈（占位）", REPO_URL + "/issues")))
                 : page(title,
-                        "面向个人：多台设备同步同一份台账",
+                        "面向个人：多台设备同步同一份任务数据",
                         List.of(
                                 "和单机版的区别：C端把数据放在你自己的云空间（或自建的小服务器），"
                                         + "家里电脑、公司电脑、笔记本看到的是同一份任务，改完自动同步。",
@@ -162,7 +162,7 @@ public final class AboutWindow {
         Stage stage = newStage(owner, "关于我们", 720, 520);
         stage.setTitle("关于我们");
         Node page = page("关于我们",
-                "一个自己每天在用的本机任务台账",
+                "一个自己每天在用的本机任务管理系统",
                 List.of(
                         "谁做的：一个写了十年代码的后端，做这个的起因很简单 —— 手上同时压着五六个项目的活，"
                                 + "用表格记会乱，用在线工具又要连外网、还要被按人头收费。",
@@ -256,7 +256,7 @@ public final class AboutWindow {
     // ---------------- 头部 ----------------
 
     private static Node header(int docCount, Path dataDir) {
-        Label name = new Label("任务台账");
+        Label name = new Label("任务管理系统");
         name.setStyle("-fx-font-size: 26px; -fx-font-weight: bold;");
         Label ver = new Label("版本 " + VERSION + "  ·  永久免费  ·  单机本地存储  ·  功能手册 " + docCount + " 条");
         ver.getStyleClass().add("muted");

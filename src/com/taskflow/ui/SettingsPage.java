@@ -1093,7 +1093,7 @@ public final class SettingsPage extends BorderPane {
         Label t = new Label("行为");
         t.getStyleClass().add("page-title");
 
-        Label hint = new Label("这些开关影响台账怎么“自己动”，改完立即生效。");
+        Label hint = new Label("这些开关影响系统怎么“自己动”，改完立即生效。");
         hint.getStyleClass().add("muted");
         hint.setWrapText(true);
         hint.setMaxWidth(760);
@@ -2662,7 +2662,7 @@ public final class SettingsPage extends BorderPane {
         daysRow.setAlignment(Pos.CENTER_LEFT);
         HBox pwdRow = new HBox(8, acRememberPwd, saveRemember, verifyNow);
         pwdRow.setAlignment(Pos.CENTER_LEFT);
-        Label verifyTip = new Label("为什么还要强制复核：台账里存的是客户的服务器地址和口令，"
+        Label verifyTip = new Label("为什么还要强制复核：系统里存的是客户的服务器地址和口令，"
                 + "笔记本丢了、被同事借用，免密就等于没有门。所以免密只能省「日常输入」，不能永久免。");
         verifyTip.getStyleClass().add("muted");
         verifyTip.setWrapText(true);

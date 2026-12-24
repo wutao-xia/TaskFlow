@@ -37,7 +37,7 @@ public final class LoginGate {
             return true;
         }
         Stage stage = new Stage();
-        stage.setTitle("任务台账");
+        stage.setTitle("任务管理系统");
         StackPane root = new StackPane();
         root.setStyle("-fx-background-color: linear-gradient(to bottom right, #eef3fb, #f8fafc);");
         Scene scene = new Scene(root, 470, 590);
@@ -96,7 +96,7 @@ public final class LoginGate {
         });
 
         Region card = card("第一次使用，先建个账号",
-                "台账里会存客户的服务器地址、账号口令这类东西，所以本机要有一道门。"
+                "系统里会存客户的服务器地址、账号口令这类东西，所以本机要有一道门。"
                         + "密码和密保口令都只存在这台机器上，忘了没有后门",
                 label("账号"), user,
                 label("密码"), pwd,
@@ -160,7 +160,7 @@ public final class LoginGate {
         foot.setAlignment(Pos.CENTER_RIGHT);
 
         Region card = card("欢迎回来",
-                "这台机器上的任务台账",
+                "这台机器上的任务管理系统",
                 label("账号"), user,
                 label("密码"), pwd,
                 remember,
