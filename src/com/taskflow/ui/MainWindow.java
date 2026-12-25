@@ -224,7 +224,7 @@ public final class MainWindow extends BorderPane {
     private Label navSettings;
     private Label navBackup;
     private javafx.scene.control.ContextMenu backupMenu;
-    /** 帮助菜单：功能介绍、免费升级、检查更新、关于我们。 */
+    /** 帮助菜单：功能介绍、检查更新、关于我们。 */
     private javafx.scene.control.ContextMenu helpMenu;
     /** 顶栏「帮助」节点，供自动化预览弹出菜单。 */
     private Node navHelpNode;
@@ -500,17 +500,16 @@ public final class MainWindow extends BorderPane {
             e.consume();
         });
 
-        // 帮助：功能介绍（左树右手册）、免费升级、检查更新、关于我们
+        // 帮助：功能介绍（左树右手册）、检查更新、关于我们
         Node navHelp = navItem("帮助", null);
         navHelpNode = navHelp;
         helpMenu = new javafx.scene.control.ContextMenu();
         helpMenu.getItems().addAll(
                 menuItem("功能介绍", () -> AboutWindow.openManual(winOf(), svc.dataDir())),
                 new SeparatorMenuItem(),
-                menuItem("免费升级", () -> AboutWindow.openUpgrade(winOf(), svc.dataDir())),
                 menuItem("检查更新…", () -> com.taskflow.update.UpdateUI.checkManually(
                         winOf(), svc.dataDir())),
-                menuItem("关于我们", () -> AboutWindow.openAbout(winOf())));
+                menuItem("关于我们", () -> AboutWindow.openAbout(winOf(), svc.dataDir())));
         navHelp.setOnMouseClicked(e -> {
             if (helpMenu.isShowing()) {
                 helpMenu.hide();

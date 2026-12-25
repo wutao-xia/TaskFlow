@@ -1241,8 +1241,7 @@ public final class Main extends Application {
             String help = System.getProperty("taskflow.preview.help", "manual");
             javafx.application.Platform.runLater(() -> {
                 switch (help) {
-                    case "upgrade" -> com.taskflow.ui.AboutWindow.openUpgrade(stage, paths.root());
-                    case "about" -> com.taskflow.ui.AboutWindow.openAbout(stage);
+                    case "about" -> com.taskflow.ui.AboutWindow.openAbout(stage, paths.root());
                     default -> com.taskflow.ui.AboutWindow.openManual(stage, paths.root());
                 }
             });

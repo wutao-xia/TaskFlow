@@ -33,7 +33,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 关于：版本号、免费升级说明、仓库入口，外加一本"功能手册"。
+ * 关于：版本号、更新与联网说明、仓库入口，外加一本"功能手册"。
  *
  * <p>功能手册不是写死在代码里的：左边是功能树（组 → 功能），右边显示选中那一条的
  * 入口、截图和说明。内容来自 {@code help/features.md}，优先读数据目录下的同名文件
@@ -90,38 +90,8 @@ public final class AboutWindow {
         show(stage, root);
     }
 
-    /** 帮助 ▸ 免费升级：版本号、升级方式、检查新版本。 */
-    public static void openUpgrade(Window owner, Path dataDir) {
-        Stage stage = newStage(owner, "免费升级 · 任务管理系统 V" + VERSION, 760, 560);
-        stage.setTitle("免费升级");
-        Node page = page("免费升级",
-                "版本 " + VERSION + "  ·  永久免费：不订阅、不内购、没有广告、没有功能阉割版",
-                List.of(
-                        "怎么升级：点下面的「检查新版本」。有新版本会自动下载，下载完点「立即安装」——"
-                                + "程序关闭、覆盖原目录、自动重新打开，不用自己解压拷文件。"
-                                + "启动时每天也会自动查一次，有新版才提示。",
-                        "升级不动数据：任务数据在你的电脑上（默认 Documents\\TaskFlow），"
-                                + "和程序目录分开放，换版本、覆盖安装都不会碰它；更新前还会先备份一份数据库。",
-                        "升级前建议先备份：顶栏「备份还原 ▸ 备份」一键备数据库和附件，出问题能原地还原。",
-                        "装不上的情况：Windows 第一次运行会弹「Windows 已保护你的电脑」，这是没买代码签名证书的正常表现"
-                                + "（个人项目买不起每年几千的证书）。点「更多信息 → 仍要运行」即可，程序本身不联网上传任何东西。"
-                                + "万一新版装好起不来，替换脚本会在一分钟内自动退回上一版，并告诉你退回了哪个版本 —— "
-                                + "不会把程序搞成一个打不开的空壳。",
-                        "它联网吗：任务数据一个字节都不外传。只有两个动作会联网 —— 检查更新（读版本清单，"
-                                + "域名 raw.githubusercontent.com / gh-proxy.com / cdn.jsdelivr.net 等镜像）与下载新版"
-                                + "（github.com 的 Releases）；另外就是你主动点仓库链接时会打开浏览器。",
-                        "为什么免费还要做：这就是个自己每天用的任务管理系统，顺手做扎实了。"
-                                + "单机版一直免费，不会变成「先用后收费」。"),
-                List.of(
-                        new Link("检查新版本", ACT_CHECK_UPDATE),
-                        new Link("复制诊断信息", "", () -> copyDiagnostics(dataDir)),
-                        new Link("开源仓库", REPO_URL),
-                        new Link("看功能手册", "")));
-        show(stage, page);
-    }
-
     /** 帮助 ▸ 关于我们。 */
-    public static void openAbout(Window owner) {
+    public static void openAbout(Window owner, Path dataDir) {
         Stage stage = newStage(owner, "关于我们", 720, 520);
         stage.setTitle("关于我们");
         Node page = page("关于我们",
@@ -136,11 +106,16 @@ public final class AboutWindow {
                                 + "随包的 JavaFX / OpenJDK（GPLv2 + Classpath Exception）、sqlite-jdbc（Apache-2.0）等第三方声明，"
                                 + "在程序目录的 NOTICE.txt 与 LICENSE.txt 里。",
                         "反馈：功能建议和 bug 都欢迎，走开源仓库的 issue。说清「你当时想干什么、点了哪里、发生了什么」，"
-                                + "比截图更容易定位。"),
+                                + "比截图更容易定位。",
+                        "更新与联网：程序永久免费，不订阅、不内购、没有广告。升级就是点「帮助 ▸ 检查更新…」，"
+                                + "有新版本会自动下载并覆盖安装，任务数据在 Documents\\TaskFlow，更新不会动它（更新前还会先备份一份数据库）。"
+                                + "任务数据一个字节都不外传，只有检查更新和下载新版会联网；第一次运行若弹「Windows 已保护你的电脑」，"
+                                + "是没有代码签名证书的正常表现，点「更多信息 → 仍要运行」即可。"),
                 List.of(new Link("开源仓库", REPO_URL),
                         new Link("许可全文", REPO_URL + "/blob/main/LICENSE"),
                         new Link("问题反馈", REPO_URL + "/issues"),
-                        new Link("更新日志", RELEASE_URL)));
+                        new Link("更新日志", RELEASE_URL),
+                        new Link("复制诊断信息", "", () -> copyDiagnostics(dataDir))));
         show(stage, page);
     }
 
@@ -233,7 +208,7 @@ public final class AboutWindow {
         name.setStyle("-fx-font-size: 26px; -fx-font-weight: bold;");
         Label ver = new Label("版本 " + VERSION + "  ·  永久免费  ·  单机本地存储  ·  功能手册 " + docCount + " 条");
         ver.getStyleClass().add("muted");
-        Label free = new Label("免费升级：不订阅、不内购、不看广告。升级就是把新版程序覆盖过去，"
+        Label free = new Label("永久免费：不订阅、不内购、不看广告。升级就是点「检查更新…」把新版覆盖过去，"
                 + "数据在你的电脑上（默认 Documents\\TaskFlow），换版本不会动数据。"
                 + "手册内容写在 help/features.md，你可以自己改字、换截图。");
         free.getStyleClass().add("muted");
