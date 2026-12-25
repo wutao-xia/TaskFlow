@@ -1,6 +1,6 @@
 version=0.0.2
-date=2026-12-25T08:30:38+08:00
-size=57974158
-sha256=DC893D856C19643C1E74E47825DB1B7EF5CFF9CC301AFEC4F6DD4CBC5072D882
+date=2026-12-25T08:47:14+08:00
+size=57973035
+sha256=6CF70E002ED250D709EBAB23F64F93F813B3DB771083B5377C5455D2B94A41EC
 url=https://github.com/wutao-xia/TaskFlow/releases/download/v0.0.2/TaskFlow-0.0.2-win-x64.zip
 notes=自动更新：启动自检、帮助菜单手动检查、下载后 SHA256 校验、装完自动导入更新前备份；帮助菜单精简为功能介绍/检查更新/关于我们；许可改用 Apache-2.0
