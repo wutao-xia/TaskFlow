@@ -71,6 +71,8 @@ public final class MainWindow extends BorderPane {
     private final TextField dateFrom = new TextField();
     private final TextField dateTo = new TextField();
     private final CheckBox showDone = new CheckBox("含已完成");
+    /** 这次查询是不是带了搜索词：搜索时已完成也要一起搜，否则刚做完的活搜不着，像丢了数据。 */
+    private boolean searchActive;
     private final ComboBox<String> categoryFilter = new ComboBox<>();
     private final ComboBox<String> statusFilter = new ComboBox<>();
     private final ComboBox<String> folderFilter = new ComboBox<>();
@@ -159,10 +161,6 @@ public final class MainWindow extends BorderPane {
     private final java.util.List<TableColumn<Model.Task, String>> narrowCols =
             new java.util.ArrayList<>();
     private boolean narrowHidden;
-    /** 页脚 QQ 标识（窄窗口里一起收起，别把它挤成半截号码）。 */
-    private Node qqBadgeNode;
-    /** 任务组页页脚的 QQ 标识。 */
-    private Node folderQqNode;
     /** 窄窗口下要保住最小宽度的列。 */
     private final java.util.Map<TableColumn<Model.Task, String>, Double> minCols =
             new java.util.HashMap<>();
@@ -220,7 +218,14 @@ public final class MainWindow extends BorderPane {
     private Label navFolders;
     private Label navTasks;
     private Label navCalendar;
+    /** 回收站：一级菜单，点开切到回收站页。 */
+    private Label navRecycle;
+    /** 回收站页：懒加载，第一次点进去才建。 */
+    private RecyclePage recyclePage;
     private Label navTimeline;
+    /** 统计：一级菜单，下拉里是概览、报表、体检、久未更新、星标。 */
+    private Label navStats;
+    private javafx.scene.control.ContextMenu statsMenu;
     private Label navSettings;
     private Label navBackup;
     private javafx.scene.control.ContextMenu backupMenu;
@@ -290,6 +295,13 @@ public final class MainWindow extends BorderPane {
                 // 同步失败不挡启动
             }
         }
+        // 「我自己」固定是人员名单 id=0 那条：老库启动时补一次，名字跟「我的名字」/账号名走。
+        // 这样新增任务时负责人留空就有主了，用户不用先把自己手填进名单。
+        try {
+            svc.ensureSelf(prefs.get(SettingsPage.KEY_ME, ""));
+        } catch (RuntimeException ignored) {
+            // 名单初始化失败不挡启动
+        }
         // 上次按哪列排的，这次接着按那列排（白名单外的值一律退回“创建时间倒序”）
         String savedSort = prefs.get("sort.order", "created");
         if (SORT_KEYS.contains(savedSort)) {
@@ -335,6 +347,11 @@ public final class MainWindow extends BorderPane {
         SettingsPage.quitAction = this::quitApp;
         // 设置 ▸ 行为 ▸ 外观：换主题/字号后立刻生效，不用重启
         settingsPage.setOnAppearanceChange(this::applyAppearance);
+        // 设置里重新打开「空列表引导卡」后立刻生效，不用重启
+        settingsPage.setOnEmptyGuideChange(() -> {
+            emptyGuideClosed = false;
+            applyEmptyListPlaceholder();
+        });
         // 设置 ▸ 行为 ▸ 看板每列条数：改完立刻按新条数重画
         settingsPage.setOnBoardCapChange(n -> {
             if (boardView != null) {
@@ -467,9 +484,62 @@ public final class MainWindow extends BorderPane {
         navFolders = navItem(terms.folder(), this::showFolderPage);
         navTasks = navItem(terms.task(), this::showTaskPage);
 
+        // 回收站独立成顶栏一级菜单：删除是高频动作，进回收站捞回也不该藏在工具栏角落里；
+        // 做成页而不是弹窗 —— 在里面挑要恢复哪几条时，弹窗会把列表挡个正着
+        navRecycle = navItem("回收站", this::showRecyclePage);
+
         // 日历：任务多起来以后，“哪天要交”比“有哪几条”更要紧
         navCalendar = navItem("日历", this::showCalendarPage);
         navTimeline = navItem("时间线", this::showTimelinePage);
+
+        // 统计独立成顶栏一级菜单：概览、报表、体检、久未更新、星标都是“看一眼数据”的事，
+        // 全从工具栏那个小下拉挪出来，免得和筛选、批量按钮挤在一行里
+        navStats = navItem("统计", null);
+        statsMenu = new javafx.scene.control.ContextMenu();
+        MenuItem miOverview = new MenuItem("统计概览");
+        miOverview.setOnAction(e -> showStats());
+        // 报表按周期分：日报到年报都是一套口径，只是区间不同
+        javafx.scene.control.Menu reportMenu = new javafx.scene.control.Menu("报表");
+        for (Dialogs.ReportKind kind : Dialogs.ReportKind.values()) {
+            MenuItem mi = new MenuItem(kind.title);
+            mi.setOnAction(e -> Dialogs.report(svc, kind));
+            reportMenu.getItems().add(mi);
+        }
+        MenuItem miHealth = new MenuItem("数据体检…");
+        miHealth.setOnAction(e -> Dialogs.healthCheck(svc,
+                prefs.getInt(SettingsPage.KEY_KEEP_DAYS, 30), () -> {
+            reloadFolders();
+            reload();
+        }));
+        MenuItem miStale = new MenuItem("久未更新的任务…");
+        miStale.setOnAction(e -> Dialogs.staleTasks(svc, 30, t -> {
+            showTaskPage();
+            openDetail(t);
+        }, () -> {
+            reloadFolders();
+            reload();
+        }));
+        // 星标：今天要盯的那三五条，混在几十条里翻太费劲，单独攒一个清单
+        MenuItem miStar = new MenuItem("★ 星标任务…");
+        miStar.setOnAction(e -> Dialogs.starredTasks(svc, starredIds, t -> {
+            showTaskPage();
+            openDetail(t);
+        }, () -> {
+            saveStarred();
+            reload();
+        }, id -> {
+            starredIds.remove(id);
+            saveStarred();
+        }));
+        statsMenu.getItems().addAll(miOverview, new SeparatorMenuItem(), reportMenu, miHealth, miStale, miStar);
+        navStats.setOnMouseClicked(e -> {
+            if (statsMenu.isShowing()) {
+                statsMenu.hide();
+            } else {
+                statsMenu.show(navStats, javafx.geometry.Side.BOTTOM, 0, 4);
+            }
+            e.consume();
+        });
 
         // 「今日」和「组件」不放顶栏：这两个是弹窗/浮窗，不是页面，
         // 混在导航里容易让人以为点了会切页。今日入口在任务页工具栏（Ctrl+1），
@@ -519,8 +589,8 @@ public final class MainWindow extends BorderPane {
             e.consume();
         });
 
-        menuBar = new javafx.scene.layout.HBox(2, navFolders, navTasks, navCalendar, navTimeline,
-                navSettings, navBackup, navHelp);
+        menuBar = new javafx.scene.layout.HBox(2, navFolders, navTasks, navRecycle,
+                navCalendar, navTimeline, navStats, navSettings, navBackup, navHelp);
         menuBar.setAlignment(Pos.CENTER_LEFT);
         menuBar.getStyleClass().add("app-menu");
         menuBar.setMaxWidth(Region.USE_PREF_SIZE);
@@ -778,6 +848,18 @@ public final class MainWindow extends BorderPane {
         helpMenu.show(navHelpNode, b.getMinX(), b.getMaxY() + 2);
     }
 
+    /** 自动化预览：把「统计」下拉菜单弹出来（截图用）。 */
+    public void previewStatsMenu() {
+        if (statsMenu == null || navStats == null || navStats.getScene() == null) {
+            return;
+        }
+        javafx.geometry.Bounds b = navStats.localToScreen(navStats.getBoundsInLocal());
+        if (b == null) {
+            return;
+        }
+        statsMenu.show(navStats, b.getMinX(), b.getMaxY() + 2);
+    }
+
     /** 自动化预览：把「备份还原」下拉菜单弹出来（截图用）。 */
     public void previewBackupMenu() {
         if (backupMenu == null || navBackup == null || navBackup.getScene() == null) {
@@ -988,6 +1070,19 @@ public final class MainWindow extends BorderPane {
         reload();
     }
 
+    /** 切到回收站页：已删除任务 / 已删除任务组两个页签，切页而不是弹窗。 */
+    public void showRecyclePage() {
+        setLeft(null);
+        if (recyclePage == null) {
+            recyclePage = new RecyclePage(svc, () -> {
+                reloadFolders();
+                reload();
+            });
+        }
+        setCenter(recyclePage);
+        markMenu(navRecycle);
+        recyclePage.refresh();
+    }
     /** 切到任务组页：全宽的任务组列表，可以新增/编辑/删除。 */
     public void showFolderPage() {
         setLeft(null);
@@ -1011,6 +1106,8 @@ public final class MainWindow extends BorderPane {
         ok.add("日历页");
         showTimelinePage();
         ok.add("时间线页");
+        showRecyclePage();
+        ok.add("回收站页");
         for (int kind = 0; kind < 6; kind++) {
             showSettingsPage(kind);
             ok.add("设置页#" + kind);
@@ -1048,7 +1145,6 @@ public final class MainWindow extends BorderPane {
                 ? currentFilter() : lastReloadFilter));
         add(names, openers, "今日待办", () -> Dialogs.todayFocus(svc, t -> { }));
         add(names, openers, "全局搜索", () -> Dialogs.globalSearch(svc, "报销", t -> { }, f -> { }));
-        add(names, openers, "回收站", () -> Dialogs.recycleBin(svc, () -> { }));
         add(names, openers, "附件中心", () -> Dialogs.attachmentCenter(svc, t -> { }));
         add(names, openers, "通知历史", () -> Dialogs.notifyHistory(svc, t -> { }));
         add(names, openers, "星标任务", () -> Dialogs.starredTasks(svc,
@@ -1549,9 +1645,7 @@ public final class MainWindow extends BorderPane {
         tip.getStyleClass().add("muted");
         Region footSpacer = new Region();
         HBox.setHgrow(footSpacer, Priority.ALWAYS);
-        Region footSpacer2 = new Region();
-        HBox.setHgrow(footSpacer2, Priority.ALWAYS);
-        HBox foot = new HBox(8, tip, footSpacer, folderQqNode, footSpacer2, folderSummary);
+        HBox foot = new HBox(8, tip, footSpacer, folderSummary);
         foot.setAlignment(Pos.CENTER_LEFT);
         foot.getStyleClass().add("foot-bar");
 
@@ -1640,6 +1734,12 @@ public final class MainWindow extends BorderPane {
         });
     }
 
+    /** 仅自动化预览用：把搜索词填进搜索框并查一次（验证“搜索能搜到已完成的任务”）。 */
+    public void previewSearch(String text) {
+        searchField.setText(text);
+        applyQuery();
+    }
+
     /** 跳到任务列表并选中指定任务组。includeDone=true 表示连同已完成一起看。 */
     public void jumpToFolderTasks(long folderId, boolean includeDone) {
         showTaskPage();
@@ -1721,17 +1821,22 @@ public final class MainWindow extends BorderPane {
     }
 
     private void deleteFolder(Model.Folder f) {
+        String msg;
         if (f.taskCount() > 0) {
-            Dialogs.info("「" + f.name() + "」下面还有 " + f.taskCount()
-                    + " 个任务，先把任务移走或删掉，再删任务组。");
-            return;
+            // 组里还有任务时，确认框必须先把「会一起删掉」说清楚，不能删完才让用户发现
+            msg = "「" + f.name() + "」下面还有 " + f.taskCount() + " 条" + terms.task() + "。\n"
+                    + "删除" + terms.folder() + "会把这些" + terms.task() + "一起删掉（都会进回收站，可逐条恢复）。\n"
+                    + "确认删除？";
+        } else {
+            msg = "确认删除「" + f.name() + "」？只删" + terms.folder() + "本身，不改动其它数据。";
         }
-        if (!Dialogs.confirm("确认删除「" + f.name() + "」？只删任务组本身，不改动其它数据。")) {
+        if (!Dialogs.confirm(msg)) {
             return;
         }
         try {
             svc.deleteFolder(f.id());
             reloadFolders();
+            reload();
         } catch (com.taskflow.core.DomainException ex) {
             Dialogs.error(ex.getMessage());
         }
@@ -1865,26 +1970,39 @@ public final class MainWindow extends BorderPane {
         }
     }
 
-    /** 批量把任务组放进回收站；组内还有任务的自动跳过，并在结果里说清楚。 */
+    /** 批量把任务组放进回收站：组里的任务一起进去，确认框先把数量说清楚。 */
     private void batchDeleteFolders() {
         List<Long> ids = selectedFolderIds();
         if (!requireFolderSelection(ids)) {
             return;
         }
-        if (!Dialogs.confirm("把选中的 " + ids.size() + " 个任务组放进回收站？\n"
-                + "组内还有任务的任务组会自动跳过（不会连带删任务）。")) {
+        // 选中组里一共有多少条任务：确认框必须先说清楚要连带删掉多少，别让用户删完才发现
+        int tasks = 0;
+        List<Model.Folder> known = new java.util.ArrayList<>();
+        if (folderTable != null) {
+            known.addAll(folderTable.getItems());
+        } else {
+            known.addAll(svc.folders());
+        }
+        for (Model.Folder f : known) {
+            if (ids.contains(f.id())) {
+                tasks += f.taskCount();
+            }
+        }
+        String msg = "把选中的 " + ids.size() + " 个任务组放进回收站？";
+        if (tasks > 0) {
+            msg += "\n这些组下面还有 " + tasks + " 条" + terms.task() + "，会一起删掉（都进回收站，可逐条恢复）。";
+        }
+        if (!Dialogs.confirm(msg)) {
             return;
         }
         try {
             TaskService.FolderDeleteResult res = svc.bulkDeleteFolders(ids);
             reloadFolders();
-            if (res.skippedNames().isEmpty()) {
-                folderSummary.setText("已删除 " + res.deleted() + " 个任务组（可在回收站恢复）");
-            } else {
-                Dialogs.info("已删除 " + res.deleted() + " 个任务组，跳过 "
-                        + res.skippedNames().size() + " 个：\n\n"
-                        + String.join("\n", res.skippedNames()));
-            }
+            reload();
+            folderSummary.setText("已删除 " + res.deleted() + " 个任务组"
+                    + (res.tasksDeleted() > 0 ? "，连带 " + res.tasksDeleted() + " 条" + terms.task() : "")
+                    + "（可在回收站恢复）");
         } catch (com.taskflow.core.DomainException ex) {
             Dialogs.error(ex.getMessage());
         }
@@ -2491,12 +2609,11 @@ public final class MainWindow extends BorderPane {
         add.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         add.setOnAction(e -> newTaskAction());
 
-        // 模板入口做成「+ 新增」旁边的小箭头：工具栏已经很长，
-        // 再占一个整按钮会把「任务组」条件挤进「更多」。
-        Button tpl = new Button("▾");
+        // 模板入口做成「+ 新增」旁边的按钮：只写一个小箭头，没人知道那是模板，
+        // 直接写「模板 ▾」，一眼看得出点开是什么
+        Button tpl = new Button("模板 ▾");
         tpl.getStyleClass().add("btn-ghost");
         tpl.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-        tpl.setStyle("-fx-padding: 6 7 6 2;");
         tpl.setTooltip(new javafx.scene.control.Tooltip(
                 "从模板一键建任务（字段 + 预置清单）；也可以把选中的任务存成模板"));
         tpl.setOnAction(e -> templateMenu(tpl));
@@ -2538,60 +2655,6 @@ public final class MainWindow extends BorderPane {
         todayBtn.setTooltip(new javafx.scene.control.Tooltip(
                 "今天该干的活：逾期 / 今天到期 / 本周到期（Ctrl+1）"));
         todayBtn.setOnAction(e -> Dialogs.todayFocus(svc, this::openDetail));
-
-        // 统计做成下拉：概览、周报、数据体检都算“看一眼数据”的事，别在筛选行里各占一个按钮
-        Button stats = new Button("统计 ▾");
-        stats.getStyleClass().add("btn-ghost");
-        stats.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-        javafx.scene.control.ContextMenu statsMenu = new javafx.scene.control.ContextMenu();
-        MenuItem miOverview = new MenuItem("统计概览");
-        miOverview.setOnAction(e -> showStats());
-        // 报表按周期分：日报到年报都是一套口径，只是区间不同
-        javafx.scene.control.Menu reportMenu = new javafx.scene.control.Menu("报表");
-        for (Dialogs.ReportKind kind : Dialogs.ReportKind.values()) {
-            MenuItem mi = new MenuItem(kind.title);
-            mi.setOnAction(e -> Dialogs.report(svc, kind));
-            reportMenu.getItems().add(mi);
-        }
-        MenuItem miHealth = new MenuItem("数据体检…");
-        miHealth.setOnAction(e -> Dialogs.healthCheck(svc,
-                prefs.getInt(SettingsPage.KEY_KEEP_DAYS, 30), () -> {
-            reloadFolders();
-            reload();
-        }));
-        MenuItem miStale = new MenuItem("久未更新的任务…");
-        miStale.setOnAction(e -> Dialogs.staleTasks(svc, 30, t -> {
-            showTaskPage();
-            openDetail(t);
-        }, () -> {
-            reloadFolders();
-            reload();
-        }));
-        // 星标：今天要盯的那三五条，混在几十条里翻太费劲，单独攒一个清单
-        MenuItem miStar = new MenuItem("★ 星标任务…");
-        miStar.setOnAction(e -> Dialogs.starredTasks(svc, starredIds, t -> {
-            showTaskPage();
-            openDetail(t);
-        }, () -> {
-            saveStarred();
-            reload();
-        }, id -> {
-            starredIds.remove(id);
-            saveStarred();
-        }));
-        MenuItem miNotify = new MenuItem("通知历史…");
-        miNotify.setOnAction(e -> Dialogs.notifyHistory(svc, t -> {
-            showTaskPage();
-            openDetail(t);
-        }));
-        MenuItem miAttach = new MenuItem("附件中心…");
-        miAttach.setOnAction(e -> Dialogs.attachmentCenter(svc, t -> {
-            showTaskPage();
-            openDetail(t);
-        }));
-        statsMenu.getItems().addAll(miOverview, new SeparatorMenuItem(), reportMenu, miHealth, miStale,
-                miStar, miAttach, miNotify);
-        stats.setOnAction(e -> statsMenu.show(stats, javafx.geometry.Side.BOTTOM, 0, 4));
 
         // 批量：一条下拉把“批量新增”和各种批量修改收进来，按钮区不至于挤满
         Button batch = new Button("批量");
@@ -2654,14 +2717,6 @@ public final class MainWindow extends BorderPane {
         });
         batch.setOnAction(e -> batchMenu.show(batch, javafx.geometry.Side.BOTTOM, 0, 4));
 
-        Button recycle = new Button("回收站");
-        recycle.getStyleClass().add("btn-ghost");
-        recycle.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-        recycle.setOnAction(e -> Dialogs.recycleBin(svc, () -> {
-            reloadFolders();
-            reload();
-        }));
-
         // 条件按“常用度”排，一行放得下就都在一行，放不下的自动进「更多」
         FilterBar fb = new FilterBar();
         fb.unit(nameLabel, searchField, searchHistoryButton());
@@ -2680,7 +2735,7 @@ public final class MainWindow extends BorderPane {
         fb.unit(showDone);
         fb.unit(savedView);
         fb.unit(clear);
-        fb.buttons(query, fb.toggle, add, tpl, quick, batch, todayBtn, stats, recycle, viewBtn, export);
+        fb.buttons(query, fb.toggle, add, tpl, quick, batch, todayBtn, viewBtn, export);
         if (Boolean.getBoolean("taskflow.preview.more")) {
             fb.open = true;
         }
@@ -2856,7 +2911,7 @@ public final class MainWindow extends BorderPane {
         Model.Folder folder = currentFolder();
         try {
             long id = svc.createFromTemplate(tpl.id(), folder == null ? null : folder.id(),
-                    prefs.get(SettingsPage.KEY_ME, ""));
+                    svc.selfName());
             taskPageIndex = Integer.MAX_VALUE;
             reloadFolders();
             reload();
@@ -3102,13 +3157,87 @@ public final class MainWindow extends BorderPane {
         HBox btns = new HBox(8, addTask, addFolder, imp);
         btns.setAlignment(Pos.CENTER_LEFT);
 
-        javafx.scene.layout.VBox box = new javafx.scene.layout.VBox(8, title, desc, btns);
+        // 右上角关闭：这张卡占着整个列表区，不想看的时候要能直接关掉，
+        // 关掉后只留一行小字提示，本次运行内不再自动变回大卡片
+        Button closeBtn = new Button("×");
+        closeBtn.setFocusTraversable(false);
+        closeBtn.setMinWidth(Region.USE_PREF_SIZE);
+        closeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + Theme.ink("#9aa3af")
+                + "; -fx-font-size: 14px; -fx-cursor: hand; -fx-padding: 0 2 0 2;");
+        closeBtn.setTooltip(new javafx.scene.control.Tooltip("关掉这张引导卡（以后启动也不再弹，可在 设置 ▸ 启动/提醒 里打开）"));
+        closeBtn.setOnAction(e -> {
+            emptyGuideClosed = true;
+            // 记住这个选择：否则每次启动列表空着又弹一遍，等于没关掉
+            if (prefs != null) {
+                prefs.putBool(SettingsPage.KEY_EMPTY_GUIDE, true);
+            }
+            applyEmptyListPlaceholder();
+        });
+        Region sp = new Region();
+        HBox.setHgrow(sp, Priority.ALWAYS);
+        HBox head = new HBox(8, title, sp, closeBtn);
+        head.setAlignment(Pos.CENTER_LEFT);
+        head.setMaxWidth(Double.MAX_VALUE);
+
+        javafx.scene.layout.VBox box = new javafx.scene.layout.VBox(8, head, desc, btns);
         box.setAlignment(Pos.TOP_LEFT);
         box.getStyleClass().add("empty-state");
-        // 卡片按内容宽度，交给 TableView 居中；撑满会被它按左上角摆放
+        // 固定一个不大的宽度：标题和 × 各占一头，又不至于把列表区撑满
+        box.setPrefWidth(460);
         box.setMaxWidth(Region.USE_PREF_SIZE);
         box.setMaxHeight(Region.USE_PREF_SIZE);
+        emptyGuideCard = box;
         return box;
+    }
+
+    /** 空列表的引导卡与一行小字提示；只在库里一条任务都没有时才给大卡片。 */
+    private javafx.scene.layout.VBox emptyGuideCard;
+    private Label emptyTipLabel;
+    private Node emptyPlaceholderNode;
+    /** 用户点过引导卡的 ×（或设置里关掉）：本次运行内不再自动弹回大卡片。 */
+    private boolean emptyGuideClosed;
+
+    /**
+     * 列表空着的时候到底显示什么：
+     * <ul>
+     *   <li>库里本来有任务、只是当前筛选没筛出来 → 只给一句提示，不再弹“这里还空着”的大卡片。
+     *       否则用户明明有数据，却看到「先建一个任务组」的引导，像在说他的东西没了。</li>
+     *   <li>库里一条任务都没有 → 给带三个入口的引导卡（右上角可关，关了记住不再弹）。</li>
+     * </ul>
+     */
+    private void applyEmptyListPlaceholder() {
+        if (table == null) {
+            return;
+        }
+        boolean anyTask;
+        try {
+            anyTask = !svc.tasks("").isEmpty();
+        } catch (RuntimeException ex) {
+            // 查不出来就按“有数据”处理：宁可少弹引导卡，也别误报“库是空的”吓人
+            anyTask = true;
+        }
+        boolean guideOff = emptyGuideClosed
+                || (prefs != null && prefs.getBool(SettingsPage.KEY_EMPTY_GUIDE, false));
+        Node next;
+        if (anyTask || guideOff) {
+            if (emptyTipLabel == null) {
+                emptyTipLabel = new Label();
+                emptyTipLabel.getStyleClass().add("muted");
+                emptyTipLabel.setWrapText(true);
+                emptyTipLabel.setMaxWidth(460);
+                emptyTipLabel.setMinHeight(Region.USE_PREF_SIZE);
+            }
+            emptyTipLabel.setText(anyTask
+                    ? "没有符合当前筛选条件的" + terms.task() + "。清空筛选，或者换个条件再看看。"
+                    : "还没有" + terms.task() + "。用上方的「新增」或「速记」建一条，也可以从 Excel 导入。");
+            next = emptyTipLabel;
+        } else {
+            next = emptyGuideCard != null ? emptyGuideCard : emptyStateNode();
+        }
+        if (emptyPlaceholderNode != next) {
+            emptyPlaceholderNode = next;
+            table.setPlaceholder(next);
+        }
     }
 
     /** 列表当前实际生效的筛选（统计弹窗沿用，保证和列表是同一套口径）。 */
@@ -3790,8 +3919,6 @@ public final class MainWindow extends BorderPane {
         setShown(todayChip, wide && hasToday);
         setShown(progressChip, wide && hasProgress);
         setShown(backupChip, wide && backupStale);
-        setShown(qqBadgeNode, wide);
-        setShown(folderQqNode, wide);
         // 窄窗口收起两列：每列都有最小可读宽度，比把十列全压成省略号强
         if (narrowHidden == wide && !narrowCols.isEmpty()) {
             narrowHidden = !wide;
@@ -4050,8 +4177,6 @@ public final class MainWindow extends BorderPane {
         HBox.setHgrow(spacer, Priority.ALWAYS);
         Region spacer2 = new Region();
         HBox.setHgrow(spacer2, Priority.ALWAYS);
-        Region spacer3 = new Region();
-        HBox.setHgrow(spacer3, Priority.ALWAYS);
 
         // 逾期 / 今日到期做成可点的短标签：看到数字就能一键筛出来，不用自己再挑日期
         lateChip.getStyleClass().addAll("chip", "chip-late");
@@ -4090,8 +4215,6 @@ public final class MainWindow extends BorderPane {
         progressChip.getStyleClass().addAll("chip", "chip-progress");
         progressChip.setOnAction(e -> showStats());
         setShown(progressChip, false);
-        qqBadgeNode = qqBadge();
-        folderQqNode = qqBadge();
         // 启动耗时：自用工具的仪表。默认不占位，收到 Main 的数据才亮。
         bootChip = new Label();
         bootChip.setStyle("-fx-text-fill: #9ca3af; -fx-font-size: 11px;");
@@ -4100,7 +4223,7 @@ public final class MainWindow extends BorderPane {
         HBox chips = new HBox(6, bootChip, progressChip, lateChip, todayChip, backupChip);
         chips.setAlignment(Pos.CENTER_LEFT);
 
-        HBox bar = new HBox(8, tip, spacer, chips, spacer2, qqBadgeNode, spacer3, summary);
+        HBox bar = new HBox(8, tip, spacer, chips, spacer2, summary);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.getStyleClass().add("foot-bar");
         return bar;
@@ -4213,29 +4336,7 @@ public final class MainWindow extends BorderPane {
         setShown(backupChip, (lastWidth <= 0 || lastWidth >= 900) && backupStale);
     }
 
-    /** 页脚正中的 QQ 标识：官方企鹅图标（resources/qq.png）+ 号码。 */    private static Node qqBadge() {
-        javafx.scene.image.ImageView icon;
-        try {
-            icon = new javafx.scene.image.ImageView(new javafx.scene.image.Image(
-                    MainWindow.class.getResource("/qq.png").toExternalForm()));
-            icon.setFitHeight(17);
-            icon.setPreserveRatio(true);
-            icon.setSmooth(true);
-        } catch (Exception ex) {
-            icon = null;
-        }
-
-        Label num = new Label("441033618");
-        num.getStyleClass().add("qq-num");
-
-        HBox box = icon == null ? new HBox(num) : new HBox(5, icon, num);
-        box.setAlignment(Pos.CENTER_LEFT);
-        box.getStyleClass().add("qq-badge");
-        javafx.scene.control.Tooltip.install(box,
-                new javafx.scene.control.Tooltip("QQ 441033618"));
-        return box;
-    }
-
+    /** 页脚正中的 QQ 标识已经移除（技术支持挪到「关于我们」里），这里不再生成节点。 */
     private void buildTable() {
         // 空表时给第一次用的人一条明确的下一步，而不是冷冰冰一句“没有符合条件的任务”；
         // 卡片自带三个入口（新建任务 / 新建任务组 / 从 Excel 导入），空库时直接能用
@@ -4243,19 +4344,10 @@ public final class MainWindow extends BorderPane {
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         // 多选：Ctrl+点击逐条选，Shift+点击Range，供“批量”菜单使用
         table.getSelectionModel().setSelectionMode(javafx.scene.control.SelectionMode.MULTIPLE);
-        // 空格 = 勾掉当前选中行（多选时一起处理），敲键盘就能清一条
+        // 键盘只保留“回车看详情”。空格原来会直接把选中行标完成（行直接从列表里消失），
+        // 和“空格=勾选”的通用直觉冲突太强，已去掉；要标完成用右键菜单 / Ctrl+D / 详情里的流转。
         table.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
-            if (e.getCode() == javafx.scene.input.KeyCode.SPACE
-                    && !table.getSelectionModel().getSelectedItems().isEmpty()) {
-                java.util.List<Model.Task> picked =
-                        new java.util.ArrayList<>(table.getSelectionModel().getSelectedItems());
-                for (Model.Task t : picked) {
-                    if (!Statuses.CANCELED.equals(t.status())) {
-                        toggleDone(t);
-                    }
-                }
-                e.consume();
-            } else if (e.getCode() == javafx.scene.input.KeyCode.ENTER) {
+            if (e.getCode() == javafx.scene.input.KeyCode.ENTER) {
                 // 回车 = 打开当前行详情，和双击一致
                 Model.Task sel = table.getSelectionModel().getSelectedItem();
                 if (sel != null) {
@@ -4341,42 +4433,9 @@ public final class MainWindow extends BorderPane {
             }
         });
 
-        // 行内勾选完成：台账里最高频的动作就是“这条干完了”，不该每次都点开详情
-        TableColumn<Model.Task, Model.Task> doneCol = new TableColumn<>("");
-        doneCol.setPrefWidth(46);
-        doneCol.setMinWidth(40);
-        doneCol.setMaxWidth(56);
-        doneCol.setSortable(false);
-        doneCol.setReorderable(false);
-        doneCol.setCellValueFactory(cd -> new javafx.beans.property.SimpleObjectProperty<>(cd.getValue()));
-        doneCol.setCellFactory(c -> new TableCell<>() {
-            private final javafx.scene.control.CheckBox cb = new javafx.scene.control.CheckBox();
-            {
-                cb.setTooltip(new javafx.scene.control.Tooltip(
-                        "勾选 = 标记完成；取消勾选 = 退回待开始（都会写流转记录）"));
-                cb.setOnAction(e -> {
-                    Model.Task t = getItem();
-                    if (t != null) {
-                        toggleDone(t);
-                    }
-                });
-            }
-
-            @Override
-            protected void updateItem(Model.Task t, boolean empty) {
-                super.updateItem(t, empty);
-                if (empty || t == null) {
-                    setGraphic(null);
-                    return;
-                }
-                boolean canceled = Statuses.CANCELED.equals(t.status());
-                cb.setSelected(Statuses.DONE.equals(t.status()));
-                cb.setDisable(canceled);
-                cb.setOpacity(canceled ? 0.35 : 1);
-                setGraphic(cb);
-            }
-        });
-
+        // 行首不放“点一下就完成”的勾选框：那个位置太容易被当成“选中/多选”，
+        // 手一抖点下去任务就从列表里消失（因为已完成默认不显示），还以为数据丢了。
+        // 标记完成走右键菜单 / Ctrl+D / 详情里的流转，单击只选行，双击进详情。
         TableColumn<Model.Task, String> pri = col(terms.priority(), 66, Model.Task::priority);
         pri.setCellFactory(c -> new TableCell<>() {
             @Override
@@ -4566,7 +4625,6 @@ public final class MainWindow extends BorderPane {
 
         folderCol = folder;
 
-        registerTaskColumn("done", doneCol);
         registerTaskColumn("pri", pri);
         registerTaskColumn("title", title);
         registerTaskColumn("folder", folder);
@@ -4593,7 +4651,6 @@ public final class MainWindow extends BorderPane {
 
         // 列宽权重：按列身份记，而不是按“第几列”记。
         // 这样隐藏“任务组”列时，宽度会自动摊给其它列，不会因为下标错位把标题挤没。
-        colWeight.put(doneCol, 0.040);
         colWeight.put(pri, 0.062);
         colWeight.put(title, 0.205);
         colWeight.put(folder, 0.110);
@@ -4611,12 +4668,13 @@ public final class MainWindow extends BorderPane {
         table.widthProperty().addListener((o, a, b) -> fitColumns());
     }
 
-    /** 列表里直接勾掉/撤销完成：走 markStatus，照样写流转记录、联动任务组阶段。 */    private void toggleDone(Model.Task t) {
+    /** 把任务标完成/撤销完成（右键菜单、Ctrl+D 用）：走 markStatus，写流转记录、联动任务组阶段。 */
+    private void toggleDone(Model.Task t) {
         try {
             if (Statuses.DONE.equals(t.status())) {
                 svc.markStatus(t.id(), Statuses.TODO, "列表取消完成");
             } else {
-                svc.markStatus(t.id(), Statuses.DONE, "列表勾选完成");
+                svc.markStatus(t.id(), Statuses.DONE, "列表标记完成");
             }
         } catch (RuntimeException ex) {
             Dialogs.error(ex.getMessage());
@@ -4971,28 +5029,29 @@ public final class MainWindow extends BorderPane {
 
     // ---------------- 查询 ----------------
 
-    /** 「我的 / 我发布的」：把负责人或发布人直接填成设置里的名字再查一次。 */
+    /** 「我的 / 我发布的」：按人员名单 0 号位（就是自己）的名字筛负责人 / 发布人，不再要求先填「我的名字」。 */
     private Button quickScope(String text, boolean byOwner) {
         Button b = new Button(text);
         b.getStyleClass().add("btn-ghost");
         b.setMinWidth(Region.USE_PREF_SIZE);
-        b.setOnAction(e -> {
-            String me = prefs.get(SettingsPage.KEY_ME, "").trim();
-            if (me.isEmpty()) {
-                if (Dialogs.confirm("还没填「我的名字」。现在去设置里填？\n（设置 → 行为 → 我的名字）")) {
-                    showSettingsPage();
-                    settingsPage.selectKind(SettingsPage.BEHAVE_INDEX);
-                }
-                return;
-            }
-            if (byOwner) {
-                ownerField.setText(me);
-            } else {
-                requesterField.setText(me);
-            }
-            applyQuery();
-        });
+        b.setOnAction(e -> applyMyScope(byOwner));
         return b;
+    }
+
+    /** 「我的 / 我发布的」真正的筛选动作：负责人 / 发布人填成自己的名字（0 号位）。 */
+    private void applyMyScope(boolean byOwner) {
+        String me = svc.selfName();
+        if (byOwner) {
+            ownerField.setText(me);
+        } else {
+            requesterField.setText(me);
+        }
+        applyQuery();
+    }
+
+    /** 仅自动化预览用：直接按「我的」/「我发布的」筛一次（验证不弹窗、能查到自己）。 */
+    public void previewMyScope(boolean byOwner) {
+        applyMyScope(byOwner);
     }
 
     private TaskDao.Filter currentFilter() {
@@ -5057,6 +5116,9 @@ public final class MainWindow extends BorderPane {
             keyword = rest.toString().trim();
         }
 
+        // 有搜索词就不要再按“隐藏已完成”过滤：用户是拿着名字来找那条任务的，
+        // 它恰好已经完成，列表却空了，只会让人以为数据没了。状态筛选仍是显式条件，照旧生效。
+        searchActive = !keyword.isEmpty();
         return new TaskDao.Filter(
                 keyword,
                 requester,
@@ -5064,7 +5126,7 @@ public final class MainWindow extends BorderPane {
                 dateOrEmpty(dateTo),
                 status,
                 folderId,
-                showDone.isSelected(),
+                showDone.isSelected() || searchActive,
                 order,
                 asc,
                 category,
@@ -5358,6 +5420,10 @@ public final class MainWindow extends BorderPane {
         checkProgress = svc.checkProgress();
         attachNames = svc.attachmentNames(TaskService.OWNER_TASK);
         applyTaskPage();
+        // 空表提示按“库里有没有数据”分开：筛不出来就给一句话，真没建过才给引导卡
+        if (list.isEmpty()) {
+            applyEmptyListPlaceholder();
+        }
         // 清单进度这类“先算好再显示”的列不挂在任务对象上，换了数据也不会自动重绘，
         // 显式刷一次，免得详情里勾完清单回来列表还写着旧进度
         if (table != null) {
@@ -5373,7 +5439,7 @@ public final class MainWindow extends BorderPane {
                 ? "「" + blankTo(currentFolder() == null ? null : currentFolder().name()) + "」· "
                 : "";
         String hidden = "";
-        if (!showDone.isSelected() && currentStatus.isBlank()) {
+        if (!showDone.isSelected() && !searchActive && currentStatus.isBlank()) {
             int done = counts.getOrDefault(Statuses.DONE, 0);
             if (done > 0) {
                 hidden = "（另有已完成 " + done + " 条未显示）";
@@ -5506,12 +5572,18 @@ public final class MainWindow extends BorderPane {
         }
     }
 
-    /** 自动化预览用：直接打开回收站。 */
+    /** 自动化预览用：切到回收站页；可选选到「已删除任务组」页签。 */
     public void previewRecycle() {
-        Dialogs.recycleBin(svc, () -> {
-            reloadFolders();
-            reload();
-        });
+        showRecyclePage();
+        if ("folders".equals(System.getProperty("taskflow.preview.recycle.tab"))
+                && recyclePage != null) {
+            recyclePage.selectFolderTab();
+        }
+    }
+
+    /** 自动化预览用：走一遍「备份还原 ▸ 备份」的确认框（配 -Dtaskflow.screenshot.confirm）。 */
+    public void previewBackupNow() {
+        settingsPage.backupNowDialog();
     }
 
     public void selectFirst() {
@@ -5691,7 +5763,7 @@ public final class MainWindow extends BorderPane {
             toggleStar(t);
             reload();
             summary.setText(starredIds.contains(t.id())
-                    ? "已标星「" + t.title() + "」，可从 统计 ▾ → ★ 星标任务 集中查看"
+                    ? "已标星「" + t.title() + "」，可从 顶栏 统计 → ★ 星标任务 集中查看"
                     : "已取消星标「" + t.title() + "」");
         });
 

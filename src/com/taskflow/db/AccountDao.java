@@ -23,10 +23,18 @@ public final class AccountDao {
 
     // ================= 人员名单 =================
 
+    /**
+     * 「我自己」在人员名单里的固定 id。
+     * 单机台账只有一个真人用户，把他自己钉在 0 号，新增任务时负责人留空就默认是他，
+     * 不用先把自己手填进名单；真正建进来的人从 1 号开始往上递增。
+     */
+    public static final long SELF_ID = 0L;
+
+    /** 名单行（含停用）；自己那条（id=0）不列出来，界面上不该让用户去改/删自己。 */
     public List<Model.Person> people(Connection c, boolean includeInactive) throws SQLException {
         String sql = "SELECT id, name, COALESCE(department,''), COALESCE(role,''), COALESCE(gender,''),"
-                + " COALESCE(phone,''), is_active, sort_no FROM person"
-                + (includeInactive ? "" : " WHERE is_active=1")
+                + " COALESCE(phone,''), is_active, sort_no FROM person WHERE id <> " + SELF_ID
+                + (includeInactive ? "" : " AND is_active=1")
                 + " ORDER BY sort_no, name";
         List<Model.Person> out = new ArrayList<>();
         try (PreparedStatement ps = c.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
@@ -36,6 +44,48 @@ public final class AccountDao {
             }
         }
         return out;
+    }
+
+    /** 自己那条（id=0）；老库还没初始化出来时为 null。 */
+    public Model.Person selfPerson(Connection c) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT id, name, COALESCE(department,''), COALESCE(role,''), COALESCE(gender,''),"
+                        + " COALESCE(phone,''), is_active, sort_no FROM person WHERE id = " + SELF_ID)) {
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return null;
+                }
+                return new Model.Person(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                        rs.getString(5), rs.getString(6), rs.getInt(7) == 1, rs.getInt(8));
+            }
+        }
+    }
+
+    /**
+     * 确保 id=0 的「我自己」在名单里：没有就建，名字变了就跟着改。
+     * 名字为空时保留原名；连原名都没有就写「我」，让负责人列至少看得出是谁。
+     */
+    public void ensureSelfPerson(Connection c, String name) throws SQLException {
+        String nm = name == null ? "" : name.trim();
+        Model.Person cur = selfPerson(c);
+        if (cur == null) {
+            try (PreparedStatement ps = c.prepareStatement(
+                    "INSERT INTO person(id, name, department, role, gender, phone, is_active, sort_no)"
+                            + " VALUES(?,?,'','','','',1,-1000)")) {
+                ps.setLong(1, SELF_ID);
+                ps.setString(2, nm.isEmpty() ? "我" : nm);
+                ps.executeUpdate();
+            }
+            return;
+        }
+        if (!nm.isEmpty() && !nm.equals(cur.name())) {
+            try (PreparedStatement ps = c.prepareStatement(
+                    "UPDATE person SET name=? WHERE id=?")) {
+                ps.setString(1, nm);
+                ps.setLong(2, SELF_ID);
+                ps.executeUpdate();
+            }
+        }
     }
 
     public Long personId(Connection c, String name) throws SQLException {
@@ -66,7 +116,9 @@ public final class AccountDao {
     public long insertPerson(Connection c, String name, String department, String role,
                              String gender, String phone) throws SQLException {
         int sortNo;
-        try (PreparedStatement ps = c.prepareStatement("SELECT COALESCE(MAX(sort_no),0)+10 FROM person");
+        // 排序号从 10 起按 10 递增；自己那条（id=0）的 -1000 不参与，免得新建的人跟在它后面
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT COALESCE(MAX(sort_no),0)+10 FROM person WHERE id <> " + SELF_ID);
              ResultSet rs = ps.executeQuery()) {
             sortNo = rs.next() ? rs.getInt(1) : 10;
         }

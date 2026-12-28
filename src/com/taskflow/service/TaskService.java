@@ -64,6 +64,20 @@ public final class TaskService {
         return account().peopleNames();
     }
 
+    /**
+     * 「我自己」的名字（人员名单 id=0 那条）。
+     * 新增任务时负责人留空就落成这个名字，所以空字段也永远知道是谁。
+     */
+    public String selfName() {
+        String n = account().selfName();
+        return n == null || n.isBlank() ? "我" : n.trim();
+    }
+
+    /** 确保自己（id=0）在人员名单里；启动时和改名字时调。 */
+    public void ensureSelf(String name) {
+        account().ensureSelf(name);
+    }
+
     public long addPerson(String name, String phone, String role) {
         return account().addPerson(name, phone, role);
     }
@@ -422,17 +436,22 @@ public final class TaskService {
                 syncToTasks, false);
     }
 
-    /** 删除任务组。只软删任务组本身，任务与流转记录都保留，避免误删。 */
+    /**
+     * 删除任务组：组里的任务一起删（进回收站，可逐条恢复），任务组本身归档。
+     *
+     * <p>以前是「组里还有任务就不许删」，用户明确要求改成一次确认后连任务一起删：
+     * 删组本来就是收拾一批活，让人先把任务一条条移走纯属折腾。
+     * 任务走软删，删错了还能在回收站里捞回来。
+     */
     public void deleteFolder(long id) {
         Model.Folder f = folder(id);
         if (f == null) {
             throw new DomainException("任务组不存在或已删除");
         }
-        if (f.taskCount() > 0) {
-            throw new DomainException("这个任务组下面还有 " + f.taskCount()
-                    + " 个任务，先把任务移到别的任务组或删掉，再删任务组");
-        }
-        db.txVoid(c -> dao.archiveFolder(c, id));
+        db.txVoid(c -> {
+            dao.softDeleteTasksInFolder(c, id);
+            dao.archiveFolder(c, id);
+        });
     }
 
     // ---------------- 任务组阶段自动同步 ----------------
@@ -549,35 +568,33 @@ public final class TaskService {
         return db.tx(c -> dao.bulkFolderProject(c, ids, projectId, syncTasks));
     }
 
-    /** 批量删除（进回收站）结果：删掉的、因为有任务被跳过的组名。 */
-    public record FolderDeleteResult(int deleted, List<String> skippedNames) {
+    /** 批量删除（进回收站）结果：删掉几个组、连带进了回收站多少条任务。 */
+    public record FolderDeleteResult(int deleted, int tasksDeleted) {
     }
 
     /**
-     * 批量删除任务组：组里还有未删除任务的跳过不动（与单条删除同一条规矩，避免误删整批任务）。
-     * 跳过哪个组、为什么跳过都带回去，界面上直接告诉用户。
+     * 批量删除任务组：选中的组全部进回收站，组里的任务一起删（也进回收站，可逐条恢复）。
+     *
+     * <p>和单个删除同一条规矩——确认框里把「会连带删掉多少任务」说清楚，用户点了确认就直接删，
+     * 不再出现“这批里有几个组因为还有任务被跳过”的半成功结果。
      */
     public FolderDeleteResult bulkDeleteFolders(List<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             throw new DomainException("先选中要删除的任务组");
         }
         return db.tx(c -> {
-            List<Long> canDelete = new java.util.ArrayList<>();
-            List<String> skipped = new java.util.ArrayList<>();
+            int deleted = 0;
+            int tasks = 0;
             for (Long id : ids) {
                 Model.Folder f = folder(id);
                 if (f == null) {
                     continue;
                 }
-                int active = dao.countActiveTasksInFolder(c, id);
-                if (active > 0) {
-                    skipped.add(f.name() + "（还有 " + active + " 条任务）");
-                } else {
-                    canDelete.add(id);
-                }
+                tasks += dao.softDeleteTasksInFolder(c, id);
+                dao.archiveFolder(c, id);
+                deleted++;
             }
-            int n = dao.archiveFolders(c, canDelete);
-            return new FolderDeleteResult(n, skipped);
+            return new FolderDeleteResult(deleted, tasks);
         });
     }
 
@@ -1295,6 +1312,47 @@ public final class TaskService {
             dao.deleteChecksByTask(c, taskId);
             dao.permanentDeleteTask(c, taskId);
         });
+    }
+
+    /**
+     * 清空回收站：彻底删掉所有已删除任务，再把能彻底删的已归档任务组一起删掉。
+     * 返回 {任务数, 删掉的任务组数, 没删掉的组数（组里还有没删的任务）}。
+     * 不可恢复，调用方必须先做二次确认。
+     */
+    public int[] emptyRecycleBin() {
+        int tasks = 0;
+        while (true) {
+            // deletedTasks 有查询上限，删完一批再取一批，直到取空
+            List<Model.DeletedTask> batch = deletedTasks("");
+            if (batch.isEmpty()) {
+                break;
+            }
+            int done = 0;
+            for (Model.DeletedTask t : batch) {
+                try {
+                    permanentDeleteTask(t.id());
+                    done++;
+                } catch (RuntimeException ignored) {
+                    // 附件文件删不掉之类的个别失败：跳过，下一轮再看它还在不在
+                }
+            }
+            tasks += done;
+            if (done == 0) {
+                // 一条都删不动就别死循环了，剩下的交给用户手工处理
+                break;
+            }
+        }
+        int folders = 0;
+        int skipped = 0;
+        for (Model.Folder f : archivedFolders()) {
+            try {
+                permanentDeleteFolder(f.id());
+                folders++;
+            } catch (RuntimeException ignored) {
+                skipped++;
+            }
+        }
+        return new int[]{tasks, folders, skipped};
     }
 
     /**

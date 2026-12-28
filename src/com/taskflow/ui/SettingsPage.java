@@ -327,13 +327,62 @@ public final class SettingsPage extends BorderPane {
     /** 恢复备份后通知主窗口整体刷新，由 MainWindow 注入。 */
     public static Runnable afterRestore;
 
+    /**
+     * 手动备份：先确认再跑。
+     *
+     * <p>备份不是危险操作，但它是"一要就要马上要"的动作里唯一会往磁盘写几十兆文件的，
+     * 点错地方就悄悄多一个包、还占着备份配额（手动留 30 份）。确认框里把内容、位置、
+     * 现有的份数和占用一次说清，用户点「开始备份」才是真的开始。
+     */
     private void doBackup() {
+        if (!confirmBackup()) {
+            return;
+        }
         try {
             java.nio.file.Path p = svc.backupNow(30);
             Dialogs.info("已备份到：\n" + p);
         } catch (Exception e) {
             Dialogs.error("备份失败：" + e.getMessage());
         }
+    }
+
+    /** 备份确认框：内容 / 位置 / 已有份数与占用 / 保留策略，四件事一次说清。 */
+    private boolean confirmBackup() {
+        java.nio.file.Path dir;
+        java.util.List<java.nio.file.Path> list;
+        try {
+            dir = svc.backupDir();
+            list = svc.backups();
+        } catch (Exception e) {
+            // 连备份目录都取不到，直接让真正的备份动作去报错，别在这里吞掉
+            return Dialogs.confirm("现在备份一份？\n\n内容：数据库 taskflow.db + 全部附件文件，打成压缩包\n"
+                    + "保留：手动备份留最近 30 份，更早的自动清理");
+        }
+        long bytes = 0;
+        for (java.nio.file.Path p : list) {
+            try {
+                bytes += java.nio.file.Files.size(p);
+            } catch (Exception ignored) {
+                // 个别文件读不到就不算进去，别为了统计失败挡住备份
+            }
+        }
+        return Dialogs.confirm("现在备份一份？\n\n"
+                + "内容：数据库 taskflow.db + 全部附件文件，打成一个压缩包\n"
+                + "位置：" + dir + "\n"
+                + "现有备份：" + (list.isEmpty() ? "还没有备份" : list.size() + " 份，共 " + mb(bytes))
+                + "\n"
+                + "保留：" + "手动备份留最近 30 份，更早的自动清理\n\n"
+                + "备份是本地文件，不联网、不上传。", "开始备份");
+    }
+
+    private static String mb(long bytes) {
+        if (bytes < 1024) {
+            return bytes + " B";
+        }
+        if (bytes < 1024 * 1024) {
+            return (bytes / 1024) + " KB";
+        }
+        return String.format("%.1f MB", bytes / 1024.0 / 1024.0);
     }
 
     /** 顶部菜单「备份还原 → 备份」。 */
@@ -588,7 +637,8 @@ public final class SettingsPage extends BorderPane {
 
     private String currentLabel() {
         int i = kindIndex;
-        return i < 0 ? LABELS[0] : LABELS[i];
+        // 后面那些不是字典页签（流转规则/备份/启动/术语/人员/账号/行为/数据维护），别拿字典标题去算
+        return i < 0 || i >= LABELS.length ? "数据" : LABELS[i];
     }
 
     public void reloadTable() {
@@ -847,6 +897,10 @@ public final class SettingsPage extends BorderPane {
             reloadPeople();
         } else if (kindIndex == ACCOUNT_INDEX) {
             refreshAccountPane();
+        } else if (kindIndex == BEHAVE_INDEX) {
+            refreshBehavePane();
+        } else if (kindIndex == DATA_INDEX) {
+            refreshDataPane();
         } else {
             reloadTable();
         }
@@ -929,6 +983,16 @@ public final class SettingsPage extends BorderPane {
     private Label stAutoInfo;
     private javafx.scene.control.CheckBox stWidget;
     private javafx.scene.control.CheckBox stWidgetPin;
+    private javafx.scene.control.CheckBox stEmptyGuide;
+    /** 空列表引导卡开关变了以后，让主窗立刻重算表格里的空表提示。 */
+    private Runnable onEmptyGuideChange;
+
+    /** 空列表引导卡是否被用户关掉（true = 不再显示）。 */
+    public static final String KEY_EMPTY_GUIDE = "empty.guide.hidden";
+
+    public void setOnEmptyGuideChange(Runnable r) {
+        this.onEmptyGuideChange = r;
+    }
 
     private void showStartPage() {
         if (startPane == null) {
@@ -1009,6 +1073,11 @@ public final class SettingsPage extends BorderPane {
         });
         HBox remindBtns = new HBox(8, testBtn, unMuteBtn);
         remindBtns.setAlignment(Pos.CENTER_LEFT);
+        // 通知历史跟着提醒走：一天最多弹一次，错过的那次就在这个列表里翻
+        Button historyBtn = new Button("通知历史…");
+        historyBtn.getStyleClass().add("btn-ghost");
+        historyBtn.setOnAction(e -> Dialogs.notifyHistory(svc, task -> { }));
+        remindBtns.getChildren().add(historyBtn);
         VBox remindBox = new VBox(6, sectionTitle("到期提醒"), stRemind, daysRow, remindBtns);
         remindBox.getStyleClass().add("settings-card");
 
@@ -1041,7 +1110,23 @@ public final class SettingsPage extends BorderPane {
         VBox widBox = new VBox(6, sectionTitle("桌面组件"), stWidget, stWidgetPin, widTip);
         widBox.getStyleClass().add("settings-card");
 
-        VBox box = new VBox(12, t, hint, autoBox, remindBox, widBox);
+        // —— 空列表引导卡 ——
+        stEmptyGuide = new javafx.scene.control.CheckBox("列表空着时显示「新建任务 / 新建任务组」引导卡");
+        stEmptyGuide.setOnAction(e -> {
+            if (prefs != null) {
+                prefs.putBool(KEY_EMPTY_GUIDE, !stEmptyGuide.isSelected());
+            }
+            if (onEmptyGuideChange != null) {
+                onEmptyGuideChange.run();
+            }
+        });
+        Label guideTip = new Label("库里真的一条任务都没有时才会出现；卡片右上角的「×」关掉后在这里重新打开。");
+        guideTip.getStyleClass().add("muted");
+        guideTip.setWrapText(true);
+        VBox guideBox = new VBox(6, sectionTitle("空列表引导"), stEmptyGuide, guideTip);
+        guideBox.getStyleClass().add("settings-card");
+
+        VBox box = new VBox(12, t, hint, autoBox, remindBox, widBox, guideBox);
         box.setPadding(new Insets(12, 14, 14, 14));
 
         javafx.scene.control.ScrollPane sp = new javafx.scene.control.ScrollPane(box);
@@ -1077,6 +1162,9 @@ public final class SettingsPage extends BorderPane {
         stWidgetPin.setSelected(prefs == null || prefs.getBool(Widget.KEY_PIN, true));
         // 组件都没显示，置顶开关点了也没有对象，灰掉更不容易误以为「设置没生效」
         stWidgetPin.setDisable(!w);
+        if (stEmptyGuide != null) {
+            stEmptyGuide.setSelected(prefs == null || !prefs.getBool(KEY_EMPTY_GUIDE, false));
+        }
     }
 
     // ================= 行为 =================
@@ -1132,10 +1220,20 @@ public final class SettingsPage extends BorderPane {
             if (prefs != null) {
                 String v = b == null ? "" : b.trim();
                 prefs.put(KEY_ME, v.isEmpty() ? null : v);
+                // 名字变了，人员名单里 id=0 的「我自己」跟着改名，负责人列才不会出现两个自己
+                if (!v.isEmpty()) {
+                    try {
+                        svc.ensureSelf(v);
+                    } catch (RuntimeException ignored) {
+                        // 名单更新失败不影响偏好保存
+                    }
+                }
             }
         });
         Label meTip = new Label("填了之后，任务列表筛选行会出现「我的」「我发布的」两个快捷按钮，"
-                + "一键筛出负责人 / 发布人是自己的任务。");
+                + "一键筛出负责人 / 发布人是自己的任务。\n"
+                + "你不需要把「自己」填进人员名单：系统已经把你放在名单 0 号位，"
+                + "新增任务时负责人留空就是你，名单页也不会把自己列出来给你删。");
         meTip.getStyleClass().add("muted");
         meTip.setWrapText(true);
         VBox meBox = new VBox(6, sectionTitle("我的名字"), bhMe, meTip);
@@ -1563,6 +1661,9 @@ public final class SettingsPage extends BorderPane {
         backupNow.getStyleClass().add("btn-primary");
         backupNow.setMinWidth(Region.USE_PREF_SIZE);
         backupNow.setOnAction(e -> {
+            if (!confirmBackup()) {
+                return;
+            }
             try {
                 java.nio.file.Path p = svc.backupNow(30);
                 refreshBackupPane();
@@ -2297,7 +2398,8 @@ public final class SettingsPage extends BorderPane {
         Label t = new Label("人员名单");
         t.getStyleClass().add("page-title");
         Label hint = new Label("负责人、发布人从这里选，同一个名字只写一种写法。只有姓名必填，"
-                + "部门 / 岗位 / 性别可以慢慢补。删人时如果还有任务挂着他，会改成「停用」而不是真删，历史记录不变。");
+                + "部门 / 岗位 / 性别可以慢慢补。删人时如果还有任务挂着他，会改成「停用」而不是真删，历史记录不变。\n"
+                + "你自己不在这里出现：系统已经把你固定放在名单 0 号位，新增任务时负责人留空就默认是你。");
         hint.getStyleClass().add("muted");
         hint.setWrapText(true);
 
@@ -2600,6 +2702,12 @@ public final class SettingsPage extends BorderPane {
                         bhMe.setText(acReal.getText().trim());
                     }
                 }
+                // 人员名单里 id=0 的自己也跟着改名
+                try {
+                    svc.ensureSelf(acReal.getText());
+                } catch (RuntimeException ignored) {
+                    // 名单更新失败不影响资料保存
+                }
                 refreshAccountPane();
                 Dialogs.info("资料已保存。");
             } catch (DomainException ex) {
@@ -2816,8 +2924,10 @@ public final class SettingsPage extends BorderPane {
 
         dataRoundInfo = new Label("");
         dataRoundInfo.setWrapText(true);
-        Button backfill = new Button("补记历史轮次结果");
+        Button backfill = new Button("补记为通过");
         backfill.getStyleClass().add("btn-primary");
+        backfill.setTooltip(new javafx.scene.control.Tooltip(
+                "任务已经验收/完成、最后一轮结果却空着的那几轮，补记成「通过」；中间几轮当时过没过无从得知，不动"));
         backfill.setOnAction(e -> {
             int n = svc.backfillRoundsOfClosedTasks();
             refreshDataPane();
@@ -2837,8 +2947,10 @@ public final class SettingsPage extends BorderPane {
         // 第二张：按状态历史校准。比"按任务状态猜"硬：日志里每一次「测试中→修复中」就是一轮没过
         dataRoundCal = new Label("");
         dataRoundCal.setWrapText(true);
-        Button calibrate = new Button("按状态历史校准");
+        Button calibrate = new Button("按状态历史定结果");
         calibrate.getStyleClass().add("btn-primary");
+        calibrate.setTooltip(new javafx.scene.control.Tooltip(
+                "日志里「检查中 → 待确认」那一轮算通过、「检查中 → 返工中」那一轮算不通过；日志和轮次对不上的任务跳过，不猜"));
         calibrate.setOnAction(e -> {
             int n = svc.calibrateRoundResults();
             refreshDataPane();
@@ -2855,13 +2967,43 @@ public final class SettingsPage extends BorderPane {
         VBox calBox = new VBox(8, sectionTitle("按状态历史校准轮次结果"), dataRoundCal, row2);
         calBox.getStyleClass().add("settings-card");
 
-        VBox box = new VBox(12, t, hint, roundBox, calBox);
+        // 第三张：附件中心。散在各条任务里的附件，这里能一次看全、按任务归堆
+        Label attHint = new Label("全部任务的附件都在这里：按任务分组看，能直接定位到那条任务，"
+                + "也能顺手清掉不用的文件。");
+        attHint.getStyleClass().add("muted");
+        attHint.setWrapText(true);
+        Button attBtn = new Button("打开附件中心…");
+        attBtn.getStyleClass().add("btn-primary");
+        attBtn.setOnAction(e -> Dialogs.attachmentCenter(svc, task -> { }));
+        HBox row3 = new HBox(8, attBtn);
+        row3.setAlignment(Pos.CENTER_LEFT);
+        VBox attBox = new VBox(8, sectionTitle("附件与文件"), attHint, row3);
+        attBox.getStyleClass().add("settings-card");
+
+        VBox box = new VBox(12, t, hint, roundBox, calBox, attBox);
         box.setPadding(new Insets(12, 14, 14, 14));
         javafx.scene.control.ScrollPane sp = new javafx.scene.control.ScrollPane(box);
         sp.setFitToWidth(true);
         sp.setHbarPolicy(javafx.scene.control.ScrollPane.ScrollBarPolicy.NEVER);
         sp.getStyleClass().add("edge-to-edge");
         box.maxWidthProperty().bind(sp.widthProperty().subtract(24));
+
+        // 自动化验证：-Dtaskflow.preview.backfill=<png> 直接走一次「补记历史轮次结果」的完整回调链
+        // （按钮 → 刷新本页 → afterRestore 全局刷新），不弹提示框，用于回归"点一下就崩"这类问题
+        String backShot = System.getProperty("taskflow.preview.backfill");
+        if (backShot != null && !backShot.isBlank()) {
+            javafx.application.Platform.runLater(() -> {
+                int done = svc.backfillRoundsOfClosedTasks();
+                refreshDataPane();
+                if (afterRestore != null) {
+                    afterRestore.run();
+                }
+                System.out.println("[Backfill] rows=" + done);
+                System.out.flush();
+                Screenshot.saveScene(getScene(), backShot);
+                Runtime.getRuntime().halt(0);
+            });
+        }
 
         // 自动化验证：-Dtaskflow.preview.calibrate=<png> 进页面直接跑一次校准并截图（不弹提示框）
         String calShot = System.getProperty("taskflow.preview.calibrate");

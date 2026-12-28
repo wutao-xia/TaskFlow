@@ -341,8 +341,10 @@ public final class QuickAdd {
                         p.folderId() == 0 ? null : p.folderId(), null,
                         p.title(), "",
                         p.priority().isBlank() ? null : p.priority(),
-                        me == null ? "" : me,
-                        p.owner().isBlank() ? me : p.owner(),
+                        me == null || me.isBlank() ? svc.selfName() : me,
+                        p.owner().isBlank()
+                                ? (me == null || me.isBlank() ? svc.selfName() : me)
+                                : p.owner(),
                         today, null, planEnd,
                         null, p.category().isBlank() ? null : p.category(), null));
             } catch (RuntimeException ex) {

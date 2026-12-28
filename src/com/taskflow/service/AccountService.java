@@ -56,10 +56,48 @@ public final class AccountService {
 
     public List<String> peopleNames() {
         List<String> out = new ArrayList<>();
+        // 自己排在最前面：负责人下拉里默认就能点到「我」，不用先把自己填进名单
+        String self = selfName();
+        if (!self.isBlank()) {
+            out.add(self);
+        }
         for (Model.Person p : people(false)) {
-            out.add(p.name());
+            if (!p.name().equalsIgnoreCase(self)) {
+                out.add(p.name());
+            }
         }
         return out;
+    }
+
+    /** 「我自己」在名单里的名字（id=0 那条）；老库还没初始化时返回空串。 */
+    public String selfName() {
+        Model.Person p = db.read(dao::selfPerson);
+        return p == null ? "" : p.name();
+    }
+
+    /**
+     * 确保「我自己」在人员名单里（id=0），名字以传入的为准。
+     * 初始化账号时调一次，之后「我的名字」/真实姓名改了也跟着改。
+     */
+    public void ensureSelf(String name) {
+        String nm = name == null ? "" : name.trim();
+        if (nm.isEmpty()) {
+            // 没填「我的名字」就退回个人中心的真实姓名，再退回账号名，最后才写「我」
+            try {
+                Model.Profile pr = profile();
+                if (pr != null) {
+                    nm = pr.realName() == null ? "" : pr.realName().trim();
+                }
+            } catch (RuntimeException ignored) {
+                // 读不到资料就继续往下退
+            }
+        }
+        if (nm.isEmpty()) {
+            // 都没填就写「我」——账号名是登录凭证，写进负责人列像一串代号，不如「我」直白
+            nm = "我";
+        }
+        String finalName = nm;
+        db.txVoid(c -> dao.ensureSelfPerson(c, finalName));
     }
 
     public long addPerson(String name) {
@@ -341,8 +379,12 @@ public final class AccountService {
         String salt = newSalt();
         String phraseSalt = newSalt();
         String now = Times.now();
-        db.txVoid(c -> dao.insertUser(c, u, salt, hash(password, salt, ITER), ITER,
-                phraseSalt, hash(phrase, phraseSalt, ITER), phraseHint, now));
+        db.txVoid(c -> {
+            dao.insertUser(c, u, salt, hash(password, salt, ITER), ITER,
+                    phraseSalt, hash(phrase, phraseSalt, ITER), phraseHint, now);
+            // 初始化用户：把自己（id=0）直接放进人员名单，之后新增任务不用先填自己
+            dao.ensureSelfPerson(c, "");
+        });
         currentUser = u;
     }
 

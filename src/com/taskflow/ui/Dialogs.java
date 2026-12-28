@@ -141,11 +141,35 @@ public final class Dialogs {
 
     /** 是 / 否确认，默认返回 false。 */
     public static boolean confirm(String message) {
+        return confirm(message, null);
+    }
+
+    /**
+     * 是 / 否确认，可指定确认按钮的文字。
+     *
+     * <p>「确定」两个字在真要干活的场合太含糊了：备份、清空这类动作，按钮上写清
+     * 「开始备份」「清空」比写「确定」少一层犹豫。
+     */
+    public static boolean confirm(String message, String okText) {
         Alert a = attach(new Alert(Alert.AlertType.CONFIRMATION));
         a.setTitle("确认");
         a.setHeaderText(null);
         setBody(a, message);
-        return a.showAndWait().filter(bt -> bt == javafx.scene.control.ButtonType.OK).isPresent();
+        if (okText != null && !okText.isBlank()) {
+            a.getButtonTypes().setAll(
+                    new ButtonType(okText, ButtonBar.ButtonData.OK_DONE),
+                    ButtonType.CANCEL);
+        }
+        // 自动化预览：把确认框拍下来（按「确定」处理），用于回归"是不是真的先问再动手"
+        String shot = System.getProperty("taskflow.screenshot.confirm");
+        if (shot != null && !shot.isBlank()) {
+            a.show();
+            Screenshot.capture(a.getDialogPane().getScene(), shot, true);
+            return true;
+        }
+        return a.showAndWait()
+                .filter(bt -> bt != null && bt.getButtonData() == ButtonBar.ButtonData.OK_DONE)
+                .isPresent();
     }
 
     /**
@@ -181,6 +205,11 @@ public final class Dialogs {
         }
     }
 
+    /** 负责人 / 发布人留空就是「我自己」：人员名单 id=0 那条，不用手填也不用选。 */
+    private static String orSelf(TaskService svc, String v) {
+        return v == null || v.isBlank() ? svc.selfName() : v.trim();
+    }
+
     private static Optional<Long> newTaskOnce(TaskService svc, Model.Folder preset) {
         Dialog<ButtonType> dialog = attach(new Dialog<>());
         dialog.setTitle("新建任务");
@@ -204,7 +233,9 @@ public final class Dialogs {
         ComboBox<Model.DictItem> category = categoryBox(svc, "");
         ComboBox<String> branch = branchBox(svc, "");
 
-        PersonField requester = new PersonField(svc, "", "谁安排的");
+        PersonField requester = new PersonField(svc, "", "谁安排的，留空 = 我自己");
+        // 负责人默认留空：空就是「我自己」（人员名单里 id=0 那条），以后指派给别人再填
+        PersonField owner = new PersonField(svc, "", "留空 = 我自己");
         DatePicker scheduled = new DatePicker();
         scheduled.setPromptText("任务安排时间");
         TextField place = new TextField();
@@ -283,6 +314,7 @@ public final class Dialogs {
         addRow(grid, row++, "任务类别", dictPicker(svc, category, TaskService.DICT_CATEGORY, "类别"));
         addRow(grid, row++, "优先级", priority);
         addRow(grid, row++, "状态", statusInit);
+        addRow(grid, row++, "负责人", owner);
         addRow(grid, row++, "发布人", requester);
         addRow(grid, row++, "安排时间", scheduled);
         addRow(grid, row++, "地点", place);
@@ -328,8 +360,8 @@ public final class Dialogs {
                     title.getText().trim(),
                     desc.getText(),
                     priority.getValue(),
-                    requester.value(),
-                    "我",
+                    orSelf(svc, requester.value()),
+                    owner.value().isBlank() ? svc.selfName() : owner.value(),
                     scheduled.getValue() == null ? "" : scheduled.getValue().toString(),
                     place.getText(),
                     due.getValue() == null ? "" : due.getValue().toString(),
@@ -458,8 +490,9 @@ public final class Dialogs {
         Model.DictItem stage = stageBox.getValue();
         String scheduledAt = scheduled.getValue() == null ? "" : scheduled.getValue().toString();
         try {
-            long id = svc.createFolder(name.getText().trim(), nz(owner.value()), scheduledAt,
-                    nz(place.getText()), nz(requester.value()),
+            long id = svc.createFolder(name.getText().trim(),
+                    orSelf(svc, owner.value()), scheduledAt,
+                    nz(place.getText()), orSelf(svc, requester.value()),
                     proj == null ? null : proj.id(),
                     stage == null ? "NEW" : stage.code());
 
@@ -489,7 +522,8 @@ public final class Dialogs {
                                 id,
                                 proj == null ? null : proj.id(),
                                 t, "", "P2",
-                                nz(requester.value()), "我",
+                                orSelf(svc, requester.value()),
+                                orSelf(svc, owner.value()),
                                 scheduledAt, nz(place.getText()),
                                 LocalDate.now().plusDays(7).toString(), "", "")));
                     }
@@ -607,7 +641,7 @@ public final class Dialogs {
                         f == null ? null : f.id(),
                         null,
                         t, "", "P2",
-                        "", "我",
+                        svc.selfName(), svc.selfName(),
                         "", "",
                         LocalDate.now().plusDays(7).toString(), "", "", st)));
             }
@@ -2982,302 +3016,6 @@ public final class Dialogs {
         } catch (RuntimeException e) {
             return keepDays;
         }
-    }
-
-    public static void recycleBin(TaskService svc, Runnable onChange) {
-        Dialog<Void> dialog = attach(new Dialog<>());
-        dialog.setTitle("回收站");
-        dialog.setHeaderText("已删除的任务保留在库里，可恢复；彻底删除后不可找回。");
-        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
-
-        TextField kw = new TextField();
-        kw.setPromptText("标题 / 负责人 / 发布人");
-        kw.setPrefWidth(240);
-        Button search = new Button("查询");
-        search.getStyleClass().add("btn-primary");
-        Label count = new Label();
-        count.getStyleClass().add("muted");
-
-        javafx.scene.control.TableView<Model.DeletedTask> table =
-                new javafx.scene.control.TableView<>();
-        table.setFixedCellSize(34);
-        javafx.scene.control.TableColumn<Model.DeletedTask, String> cTitle =
-                new javafx.scene.control.TableColumn<>("任务标题");
-        cTitle.setCellValueFactory(d -> new javafx.beans.property.SimpleStringProperty(d.getValue().title()));
-        cTitle.setPrefWidth(240);
-        javafx.scene.control.TableColumn<Model.DeletedTask, String> cOwner =
-                new javafx.scene.control.TableColumn<>("负责人");
-        cOwner.setCellValueFactory(d -> new javafx.beans.property.SimpleStringProperty(blank(d.getValue().owner())));
-        cOwner.setPrefWidth(78);
-        javafx.scene.control.TableColumn<Model.DeletedTask, String> cReq =
-                new javafx.scene.control.TableColumn<>("发布人");
-        cReq.setCellValueFactory(d -> new javafx.beans.property.SimpleStringProperty(blank(d.getValue().requester())));
-        cReq.setPrefWidth(78);
-        javafx.scene.control.TableColumn<Model.DeletedTask, String> cFolder =
-                new javafx.scene.control.TableColumn<>("所属任务组");
-        cFolder.setCellValueFactory(d -> new javafx.beans.property.SimpleStringProperty(blank(d.getValue().folderName())));
-        cFolder.setPrefWidth(200);
-        javafx.scene.control.TableColumn<Model.DeletedTask, String> cTime =
-                new javafx.scene.control.TableColumn<>("删除时间");
-        // 用完整日期时间：只显示 “12-23 10:30” 时跨年记录会看不出是哪一年
-        cTime.setCellValueFactory(d -> new javafx.beans.property.SimpleStringProperty(
-                com.taskflow.core.Times.fullDisplay(d.getValue().deletedAt())));
-        cTime.setPrefWidth(150);
-        // 快过保留期的要先恢复：只剩几天时给红字，别等清理完才发现恢复不了
-        int keepDays = UiPrefs.load(svc.dataDir()).getInt(SettingsPage.KEY_KEEP_DAYS, 30);
-        int keep = keepDays <= 0 ? 30 : keepDays;
-        javafx.scene.control.TableColumn<Model.DeletedTask, String> cLeft =
-                new javafx.scene.control.TableColumn<>("剩余保留");
-        cLeft.setCellValueFactory(d -> {
-            long left = leftDays(d.getValue().deletedAt(), keep);
-            return new javafx.beans.property.SimpleStringProperty(
-                    left < 0 ? "已超期" : left + " 天");
-        });
-        cLeft.setPrefWidth(88);
-        cLeft.setCellFactory(c -> new javafx.scene.control.TableCell<>() {
-            @Override
-            protected void updateItem(String v, boolean empty) {
-                super.updateItem(v, empty);
-                setText(empty ? null : v);
-                if (empty || v == null) {
-                    setStyle("");
-                } else if (v.startsWith("已超期")) {
-                    setStyle("-fx-text-fill: " + Theme.ink("#b42318") + "; -fx-font-weight: bold;");
-                } else if (v.length() <= 3) {
-                    setStyle("-fx-text-fill: " + Theme.ink("#a45c00") + ";");
-                } else {
-                    setStyle("-fx-text-fill: " + Theme.ink("#5b6472") + ";");
-                }
-            }
-        });
-        table.getColumns().addAll(List.of(cTitle, cOwner, cReq, cFolder, cTime, cLeft));
-        table.setPrefHeight(340);
-        table.setColumnResizePolicy(javafx.scene.control.TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        table.getSelectionModel().setSelectionMode(javafx.scene.control.SelectionMode.MULTIPLE);
-
-        Runnable reload = () -> {
-            String key = kw.getText() == null ? "" : kw.getText().trim();
-            List<Model.DeletedTask> items = svc.deletedTasks(key);
-            table.getItems().setAll(items);
-            count.setText("共 " + svc.deletedTaskCount() + " 条已删除任务"
-                    + (key.isEmpty() ? "" : "（当前筛选 " + items.size() + " 条）"));
-        };
-        search.setOnAction(e -> reload.run());
-        kw.setOnAction(e -> reload.run());
-
-        Button restore = new Button("恢复选中");
-        restore.getStyleClass().add("btn-ghost");
-        restore.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-        restore.setOnAction(e -> {
-            List<Model.DeletedTask> picked = new ArrayList<>(table.getSelectionModel().getSelectedItems());
-            if (picked.isEmpty()) {
-                info("请先选择要恢复的任务（Ctrl / Shift 可多选）");
-                return;
-            }
-            long over = 0;
-            for (Model.DeletedTask t : picked) {
-                if (leftDays(t.deletedAt(), keep) < 0) {
-                    over++;
-                }
-            }
-            if (over > 0 && !confirm("选中的 " + picked.size() + " 条里有 " + over
-                    + " 条已超过保留期（" + keep + " 天）。\n\n"
-                    + "超期不会自动删数据，仍然可以恢复；如果确认不要了，"
-                    + "建议直接「彻底删除」腾出位置。\n\n继续恢复？")) {
-                return;
-            }
-            int ok = 0;
-            for (Model.DeletedTask t : picked) {
-                try {
-                    // 期间可能已被另一个窗口彻底删掉，只有真的改了行才算恢复
-                    if (svc.restoreTask(t.id())) {
-                        ok++;
-                    }
-                } catch (Exception ex) {
-                    error("「" + t.title() + "」恢复失败：" + ex.getMessage());
-                }
-            }
-            reload.run();
-            if (onChange != null) {
-                onChange.run();
-            }
-            if (ok > 1) {
-                info(ok == picked.size() ? "已恢复 " + ok + " 条任务"
-                        : "已恢复 " + ok + " 条，另有 " + (picked.size() - ok)
-                                + " 条已经不在回收站里了");
-            }
-        });
-
-        Button purge = new Button("彻底删除");
-        purge.getStyleClass().add("btn-danger");
-        purge.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-        purge.setOnAction(e -> {
-            List<Model.DeletedTask> picked = new ArrayList<>(table.getSelectionModel().getSelectedItems());
-            if (picked.isEmpty()) {
-                info("请先选择要彻底删除的任务（Ctrl / Shift 可多选）");
-                return;
-            }
-            String head = picked.size() == 1
-                    ? "确定彻底删除任务「" + picked.get(0).title() + "」？\n\n"
-                    : "确定彻底删除选中的 " + picked.size() + " 条任务？\n\n";
-            boolean ok = confirm(head
-                    + "将永久删除这些任务及其状态流转、提交轮次与问题记录，并删除附件文件，"
-                    + "此操作不可恢复。\n经验备忘会保留，但解除与任务的关联。");
-            if (!ok) {
-                return;
-            }
-            int done = 0;
-            for (Model.DeletedTask t : picked) {
-                try {
-                    svc.permanentDeleteTask(t.id());
-                    done++;
-                } catch (Exception ex) {
-                    error("「" + t.title() + "」彻底删除失败：" + ex.getMessage());
-                }
-            }
-            reload.run();
-            if (onChange != null) {
-                onChange.run();
-            }
-            if (done > 1) {
-                info("已彻底删除 " + done + " 条任务");
-            }
-        });
-
-        // 双击直接恢复
-        table.setRowFactory(tv -> {
-            javafx.scene.control.TableRow<Model.DeletedTask> row = new javafx.scene.control.TableRow<>();
-            row.setOnMouseClicked(e -> {
-                if (e.getClickCount() == 2 && !row.isEmpty()) {
-                    restore.fire();
-                }
-            });
-            return row;
-        });
-
-        javafx.scene.layout.HBox top = new javafx.scene.layout.HBox(8, kw, search, count);
-        top.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        javafx.scene.layout.HBox actions = new javafx.scene.layout.HBox(8, restore, purge);
-        actions.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        javafx.scene.layout.VBox taskBox = new javafx.scene.layout.VBox(10, top, table, actions);
-        javafx.scene.control.Label keepHint = new javafx.scene.control.Label(
-                "保留期只做提醒，不会自动删数据：超期的条目仍可恢复；确认不要的用「彻底删除」，"
-                        + "也可以在「数据体检」里一键清理。");
-        keepHint.getStyleClass().add("muted");
-        keepHint.setWrapText(true);
-        taskBox.getChildren().add(keepHint);
-        taskBox.setPadding(new Insets(6));
-
-        // ---- 已归档任务组页签 ----
-        javafx.scene.control.TableView<Model.Folder> folderTable =
-                new javafx.scene.control.TableView<>();
-        folderTable.setFixedCellSize(34);
-        javafx.scene.control.TableColumn<Model.Folder, String> fcName =
-                new javafx.scene.control.TableColumn<>("任务组名称");
-        fcName.setCellValueFactory(d -> new javafx.beans.property.SimpleStringProperty(d.getValue().name()));
-        fcName.setPrefWidth(260);
-        javafx.scene.control.TableColumn<Model.Folder, String> fcReq =
-                new javafx.scene.control.TableColumn<>("发布人");
-        fcReq.setCellValueFactory(d -> new javafx.beans.property.SimpleStringProperty(blank(d.getValue().requester())));
-        fcReq.setPrefWidth(90);
-        javafx.scene.control.TableColumn<Model.Folder, String> fcTime =
-                new javafx.scene.control.TableColumn<>("计划时间");
-        fcTime.setCellValueFactory(d -> new javafx.beans.property.SimpleStringProperty(blank(d.getValue().scheduledAt())));
-        fcTime.setPrefWidth(120);
-        javafx.scene.control.TableColumn<Model.Folder, Number> fcCount =
-                new javafx.scene.control.TableColumn<>("未完成任务");
-        fcCount.setCellValueFactory(d -> new javafx.beans.property.SimpleIntegerProperty(d.getValue().openCount()));
-        fcCount.setPrefWidth(90);
-        folderTable.getColumns().addAll(List.of(fcName, fcReq, fcTime, fcCount));
-        folderTable.setPrefHeight(340);
-        folderTable.setColumnResizePolicy(
-                javafx.scene.control.TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-
-        Runnable reloadFolders = () ->
-                folderTable.getItems().setAll(svc.archivedFolders());
-        Button restoreFolder = new Button("恢复选中任务组");
-        restoreFolder.getStyleClass().add("btn-ghost");
-        restoreFolder.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-        restoreFolder.setOnAction(e -> {
-            Model.Folder f = folderTable.getSelectionModel().getSelectedItem();
-            if (f == null) {
-                info("请先选择要恢复的任务组");
-                return;
-            }
-            try {
-                svc.restoreFolder(f.id());
-                reloadFolders.run();
-                if (onChange != null) {
-                    onChange.run();
-                }
-            } catch (Exception ex) {
-                error("恢复失败：" + ex.getMessage());
-            }
-        });
-        folderTable.setRowFactory(tv -> {
-            javafx.scene.control.TableRow<Model.Folder> row = new javafx.scene.control.TableRow<>();
-            row.setOnMouseClicked(e -> {
-                if (e.getClickCount() == 2 && !row.isEmpty()) {
-                    restoreFolder.fire();
-                }
-            });
-            return row;
-        });
-        Button purgeFolder = new Button("彻底删除");
-        purgeFolder.getStyleClass().add("btn-danger");
-        purgeFolder.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-        purgeFolder.setOnAction(e -> {
-            Model.Folder f = folderTable.getSelectionModel().getSelectedItem();
-            if (f == null) {
-                info("请先选择要彻底删除的任务组");
-                return;
-            }
-            boolean ok = confirm("确定彻底删除任务组「" + f.name() + "」？\n\n"
-                    + "该组的附件文件会被删除，任务组记录不可恢复。\n"
-                    + "仅允许删除没有未完成任务的空组；已在回收站的任务和经验备忘不会被删除，"
-                    + "但会解除与该任务组的关联（变为未分组）。");
-            if (!ok) {
-                return;
-            }
-            try {
-                svc.permanentDeleteFolder(f.id());
-                reloadFolders.run();
-                if (onChange != null) {
-                    onChange.run();
-                }
-            } catch (Exception ex) {
-                error("彻底删除失败：" + ex.getMessage());
-            }
-        });
-        Label folderHint = mutedLabel("任务组删除为归档，任务仍保留；这里可恢复。彻底删除前需先移走或删除组内未删除任务。");
-        folderHint.setWrapText(true);
-        javafx.scene.layout.HBox folderActions =
-                new javafx.scene.layout.HBox(8, restoreFolder, purgeFolder);
-        javafx.scene.layout.VBox folderBox = new javafx.scene.layout.VBox(
-                10, folderTable, folderActions, folderHint);
-        folderBox.setPadding(new Insets(6));
-
-        javafx.scene.control.TabPane tabs = new javafx.scene.control.TabPane(
-                new javafx.scene.control.Tab("已删除任务", taskBox),
-                new javafx.scene.control.Tab("已删除任务组", folderBox));
-        tabs.getStyleClass().add("flat-tabs");
-        tabs.setTabClosingPolicy(javafx.scene.control.TabPane.TabClosingPolicy.UNAVAILABLE);
-
-        dialog.getDialogPane().setContent(tabs);
-        dialog.getDialogPane().setPrefWidth(780);
-        reload.run();
-        reloadFolders.run();
-        // 自动化预览：可选切到“已删除任务组”页签后截图
-        if ("folders".equals(System.getProperty("taskflow.preview.recycle.tab"))) {
-            tabs.getSelectionModel().select(1);
-        }
-        String shot = System.getProperty("taskflow.screenshot.recycle");
-        if (shot != null && !shot.isBlank()) {
-            dialog.show();
-            Screenshot.capture(dialog.getDialogPane().getScene(), shot, true);
-            return;
-        }
-        dialog.showAndWait();
     }
 
     /**

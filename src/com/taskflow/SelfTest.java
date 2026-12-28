@@ -297,6 +297,56 @@ public final class SelfTest {
         check("任务组恢复后回到正常列表",
                 svc.folders().stream().anyMatch(f -> f.id() == emptyFid));
 
+        // 组里有任务也能直接删：任务一起进回收站，不留“先移走再删”的死胡同
+        long fullFid = svc.createFolder("带任务待删组", "", "", "", null, "NEW");
+        java.util.List<Long> inFolder = new java.util.ArrayList<>();
+        for (int i = 1; i <= 2; i++) {
+            inFolder.add(svc.createTask(new TaskDao.NewTask(fullFid, null, "组内任务" + i, "", "P2",
+                    "", "", "", "", "", "")));
+        }
+        svc.deleteFolder(fullFid);
+        check("任务组连着任务一起删除后进归档列表",
+                svc.archivedFolders().stream().anyMatch(f -> f.id() == fullFid));
+        long cascaded = inFolder.stream()
+                .filter(id -> svc.deletedTasks("组内任务").stream().anyMatch(d -> d.id() == id)).count();
+        check("删任务组时组内任务一并进回收站", cascaded == inFolder.size());
+        check("删任务组后列表里不再有该组",
+                svc.folders().stream().noneMatch(f -> f.id() == fullFid));
+
+        // 批量删任务组：也是连带任务一起删，不再跳过
+        long bulkFid = svc.createFolder("批量待删组", "", "", "", null, "NEW");
+        java.util.List<Long> bulkInFolder = new java.util.ArrayList<>();
+        for (int i = 1; i <= 3; i++) {
+            bulkInFolder.add(svc.createTask(new TaskDao.NewTask(bulkFid, null, "批量组内任务" + i, "", "P3",
+                    "", "", "", "", "", "")));
+        }
+        TaskService.FolderDeleteResult bres = svc.bulkDeleteFolders(java.util.List.of(bulkFid));
+        check("批量删任务组连任务一起删：组进了归档",
+                bres.deleted() == 1
+                        && svc.archivedFolders().stream().anyMatch(f -> f.id() == bulkFid));
+        check("批量删任务组连带条数可统计", bres.tasksDeleted() == bulkInFolder.size());
+        long bulkGone = bulkInFolder.stream()
+                .filter(id -> svc.deletedTasks("批量组内任务").stream().anyMatch(d -> d.id() == id)).count();
+        check("批量删任务组后组内任务都在回收站", bulkGone == bulkInFolder.size());
+
+        // 「我自己」：人员名单 id=0，不在名单里列出来，新加的人从 1 号往上
+        svc.ensureSelf("我自己（自检）");
+        check("自己固定在名单 id=0 且名字可同步", "我自己（自检）".equals(svc.selfName()));
+        check("人员名单不列自己那条",
+                svc.people(true).stream().noneMatch(p -> p.id() == 0));
+        long newPersonId;
+        try {
+            newPersonId = svc.addPerson("新人甲", "13900000000", "测试");
+        } catch (DomainException dup) {
+            // 自检会在同一个库上反复跑，人已经在了就按已有 id 算
+            newPersonId = svc.people(true).stream()
+                    .filter(p -> "新人甲".equals(p.name())).mapToLong(Model.Person::id)
+                    .findFirst().orElse(-1);
+        }
+        check("新建人员 id 从 1 号开始递增（不占用 0）", newPersonId >= 1);
+        check("负责人下拉里能选到自己",
+                svc.personNames().contains("我自己（自检）"));
+
         // 负责人历史候选 + 任务复制
         check("负责人历史可查询", svc.owners().contains("我"));
         long copyId = svc.duplicateTask(tid);
@@ -589,10 +639,9 @@ public final class SelfTest {
 
         TaskService.FolderDeleteResult del =
                 svc.bulkDeleteFolders(List.of(fA, fB, 999999L));
-        check("批量删任务组跳过有任务的组", del.deleted() == 1
-                && del.skippedNames().size() == 1
-                && del.skippedNames().get(0).contains("批量组B"));
-        check("被跳过且有任务的组还在", svc.folder(fB) != null
+        check("批量删任务组连组内任务一起删（不再跳过）", del.deleted() == 2
+                && del.tasksDeleted() >= 1);
+        check("批量删任务组后两个组都不在列表里", svc.folder(fB) == null
                 && svc.folder(fA) == null);
         check("批量删任务组拒绝空选",
                 throwsDomain(() -> svc.bulkDeleteFolders(List.of())));
@@ -1026,6 +1075,21 @@ public final class SelfTest {
         check("人员模板：导得出且只有示例两行",
                 java.nio.file.Files.size(tpl) > 0
                         && com.taskflow.service.XlsxImport.read(tpl).size() == 3);
+
+        // ---- 清空回收站：一次清掉所有已删任务，空任务组一起物理删 ----
+        long wipeA = svc.createTask(new TaskDao.NewTask(
+                fid, null, "清空回收站A", "", "P2", "发布人", "负责人", "", "", "", ""));
+        long wipeB = svc.createTask(new TaskDao.NewTask(
+                fid, null, "清空回收站B", "", "P2", "发布人", "负责人", "", "", "", ""));
+        svc.deleteTask(wipeA);
+        svc.deleteTask(wipeB);
+        int beforeWipe = svc.deletedTaskCount();
+        check("清空回收站前：确实有已删任务", beforeWipe >= 2);
+        int[] wiped = svc.emptyRecycleBin();
+        check("清空回收站：任务被物理删除", wiped[0] >= 2);
+        check("清空回收站：回收站清空", svc.deletedTaskCount() == 0);
+        check("清空回收站：被删任务不再可查",
+                svc.tasks("清空回收站A").isEmpty() && svc.tasks("清空回收站B").isEmpty());
 
         // ---- 关于页：功能手册 ----
         java.util.List<String> titles = com.taskflow.ui.AboutWindow.docTitles(null);

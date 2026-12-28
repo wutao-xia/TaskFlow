@@ -1300,6 +1300,19 @@ public final class TaskDao {
         }
     }
 
+    /** 软删任务组下的全部任务（一起进回收站），返回实际删掉的条数。 */
+    public int softDeleteTasksInFolder(Connection c, long folderId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "UPDATE task SET is_deleted = 1, deleted_at = ?, updated_at = ? "
+                        + "WHERE project_id = ? AND is_deleted = 0")) {
+            String now = Times.now();
+            ps.setString(1, now);
+            ps.setString(2, now);
+            ps.setLong(3, folderId);
+            return ps.executeUpdate();
+        }
+    }
+
     // ---------------- 批量操作 ----------------
 
     /** 批量改优先级：一堆琐事一起降级、或一批交付一起升级，比逐条开弹窗快。 */

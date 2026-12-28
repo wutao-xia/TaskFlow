@@ -56,6 +56,16 @@ public final class AboutWindow {
     /** 开源仓库。 */
     public static final String REPO_URL = "https://github.com/wutao-xia/TaskFlow";
 
+    /** 当前版本的发布日（跟 update.txt 里 v0.0.2 的发布日一致）。 */
+    public static final String RELEASE_DATE = "2026-12-25";
+
+    /** Gitee 镜像：还没开通，留空表示占位，开通后把地址填进来即可。 */
+    public static final String GITEE_URL = "";
+
+    /** 技术支持。 */
+    public static final String SUPPORT_QQ = "441033618";
+    public static final String SUPPORT_MAIL = "tao441033618@hotmail.com";
+
     /** 这个 url 值表示「就地检查更新」，不跳浏览器。 */
     private static final String ACT_CHECK_UPDATE = "update:check";
 
@@ -90,33 +100,142 @@ public final class AboutWindow {
         show(stage, root);
     }
 
-    /** 帮助 ▸ 关于我们。 */
+    /** 帮助 ▸ 关于我们：版本与发布日期、运行环境、仓库地址、技术支持。 */
     public static void openAbout(Window owner, Path dataDir) {
-        Stage stage = newStage(owner, "关于我们", 720, 520);
-        stage.setTitle("关于我们");
-        Node page = page("关于我们",
-                "一个自己每天在用的本机任务管理系统",
-                List.of(
-                        "谁做的：一个写了十年代码的后端，做这个的起因很简单 —— 手上同时压着五六个项目的活，"
-                                + "用表格记会乱，用在线工具又要连外网、还要被按人头收费。",
-                        "怎么做的：JavaFX + SQLite，单文件数据库、离线可用、启动快，不装服务、不要账号体系之外的任何东西。"
-                                + "所有数据都留在本机，程序不联网（除了你点链接的时候）。",
-                        "做给谁：一个人管一摊事的场景 —— 研发、运维、实施、销售、行政、装修、生产都行；一个人扛几摊事也能用。",
-                        "许可：Apache-2.0，你可以自由使用、修改、再分发（保留出处与许可声明即可），仓库根有 LICENSE 全文。"
-                                + "随包的 JavaFX / OpenJDK（GPLv2 + Classpath Exception）、sqlite-jdbc（Apache-2.0）等第三方声明，"
-                                + "在程序目录的 NOTICE.txt 与 LICENSE.txt 里。",
-                        "反馈：功能建议和 bug 都欢迎，走开源仓库的 issue。说清「你当时想干什么、点了哪里、发生了什么」，"
-                                + "比截图更容易定位。",
-                        "更新与联网：程序永久免费，不订阅、不内购、没有广告。升级就是点「帮助 ▸ 检查更新…」，"
-                                + "有新版本会自动下载并覆盖安装，任务数据在 Documents\\TaskFlow，更新不会动它（更新前还会先备份一份数据库）。"
-                                + "任务数据一个字节都不外传，只有检查更新和下载新版会联网；第一次运行若弹「Windows 已保护你的电脑」，"
-                                + "是没有代码签名证书的正常表现，点「更多信息 → 仍要运行」即可。"),
-                List.of(new Link("开源仓库", REPO_URL),
-                        new Link("许可全文", REPO_URL + "/blob/main/LICENSE"),
-                        new Link("问题反馈", REPO_URL + "/issues"),
-                        new Link("更新日志", RELEASE_URL),
-                        new Link("复制诊断信息", "", () -> copyDiagnostics(dataDir))));
-        show(stage, page);
+        Stage stage = newStage(owner, "关于我们", 720, 528);
+
+        // 标题区：图标 + 产品名 + 版本行（对照 IDE 的 About 排法：先说清"这是什么、哪个版本"）
+        javafx.scene.image.ImageView icon = null;
+        try {
+            javafx.scene.image.Image img = new javafx.scene.image.Image(
+                    AboutWindow.class.getResource("/app-96.png").toExternalForm());
+            icon = new javafx.scene.image.ImageView(img);
+            icon.setFitWidth(64);
+            icon.setFitHeight(64);
+            icon.setPreserveRatio(true);
+            icon.setSmooth(true);
+        } catch (Exception ignored) {
+            // 图标取不到就只显示文字，不影响信息
+        }
+        Label name = new Label("任务管理系统");
+        name.setStyle("-fx-font-size: 24px; -fx-font-weight: bold;");
+        Label ver = new Label("版本 " + VERSION + "　·　发布于 " + RELEASE_DATE);
+        ver.getStyleClass().add("muted");
+        Label tag = new Label("单机 · 离线 · 永久免费");
+        tag.getStyleClass().add("muted");
+        VBox titleBox = new VBox(4, name, ver, tag);
+        titleBox.setAlignment(Pos.CENTER_LEFT);
+        HBox head = icon == null ? new HBox(titleBox) : new HBox(14, icon, titleBox);
+        head.setAlignment(Pos.CENTER_LEFT);
+
+        Label runtime;
+        try {
+            runtime = new Label(System.getProperty("java.vm.name", "Java") + " "
+                    + System.getProperty("java.version", "?") + "  /  JavaFX "
+                    + System.getProperty("javafx.version", "21") + "  （随包内置，目标机器无需另装 Java）");
+        } catch (Exception e) {
+            runtime = new Label("随包内置 OpenJDK 21 + JavaFX 21，目标机器无需另装 Java");
+        }
+        runtime.getStyleClass().add("muted");
+        runtime.setWrapText(true);
+
+        Label env = new Label("Windows 10 / 11（64 位）·  数据存 SQLite 单文件，完全离线；"
+                + "换机器把程序目录和数据目录一起拷走即可");
+        env.getStyleClass().add("muted");
+        env.setWrapText(true);
+
+        Label data = new Label(dataDir == null ? "Documents\\TaskFlow" : dataDir.toString());
+        data.getStyleClass().add("muted");
+        data.setWrapText(true);
+
+        Hyperlink gh = link("github.com/wutao-xia/TaskFlow", REPO_URL);
+        Label gitee = new Label(GITEE_URL.isBlank()
+                ? "待开通（占位，开通后这里换成 gitee 镜像地址）" : GITEE_URL);
+        gitee.getStyleClass().add("muted");
+        HBox ghRow = new HBox(10, gh, new Label("  Gitee："), gitee);
+        ghRow.setAlignment(Pos.CENTER_LEFT);
+
+        Hyperlink mail = new Hyperlink(SUPPORT_MAIL);
+        mail.setOnAction(e -> openUrl("mailto:" + SUPPORT_MAIL));
+        Label qq = new Label("QQ " + SUPPORT_QQ + "　·　邮箱");
+        HBox supportRow = new HBox(8, qq, mail);
+        supportRow.setAlignment(Pos.CENTER_LEFT);
+
+        Label license = new Label("Apache-2.0：可自由使用、修改、再分发，保留出处与许可声明即可。"
+                + "程序内打包的 OpenJDK / JavaFX（GPLv2 + Classpath Exception）、sqlite-jdbc（Apache-2.0）"
+                + "等第三方声明见程序目录的 NOTICE.txt 与 LICENSE.txt。");
+        license.getStyleClass().add("muted");
+        license.setWrapText(true);
+
+        Label note = new Label("任务数据只留在本机，只有「检查更新」和点链接时才联网；"
+                + "升级是新版覆盖旧版，数据目录不参与覆盖（更新前还会先备份一份数据库）。");
+        note.getStyleClass().add("muted");
+        note.setWrapText(true);
+
+        // 用 GridPane 而不是一行行 HBox：栏目名固定一列，内容一列吃满剩余宽度，
+        // 长句子才会在卡片右边缘换行，而不是在中间就折掉、右边留一片空白
+        javafx.scene.layout.GridPane rows = new javafx.scene.layout.GridPane();
+        rows.setHgap(12);
+        rows.setVgap(10);
+        javafx.scene.layout.ColumnConstraints keyCol = new javafx.scene.layout.ColumnConstraints();
+        keyCol.setMinWidth(76);
+        keyCol.setPrefWidth(76);
+        keyCol.setMaxWidth(76);
+        javafx.scene.layout.ColumnConstraints valCol = new javafx.scene.layout.ColumnConstraints();
+        valCol.setHgrow(Priority.ALWAYS);
+        valCol.setFillWidth(true);
+        rows.getColumnConstraints().addAll(keyCol, valCol);
+        int r = 0;
+        row(rows, r++, "运行环境", env);
+        row(rows, r++, "运行时", runtime);
+        row(rows, r++, "数据目录", data);
+        row(rows, r++, "GitHub", new HBox(gh));
+        row(rows, r++, "Gitee", gitee);
+        row(rows, r++, "技术支持", supportRow);
+        row(rows, r++, "许可", license);
+
+        // 按钮只留两件事：把排查信息拿走、告诉我去哪儿反馈。
+        // 检查更新在「帮助 ▸ 检查更新…」里有专门入口，许可全文在 NOTICE/LICENSE.txt 里，
+        // 关窗点右上角 × 或按 Esc 都行 —— 都堆在这一行只会让人犹豫点哪个。
+        HBox buttons = new HBox(10);
+        buttons.setAlignment(Pos.CENTER_LEFT);
+        Button diag = new Button("复制诊断信息");
+        diag.getStyleClass().add("btn-ghost");
+        diag.setTooltip(new javafx.scene.control.Tooltip(
+                "把版本、系统、目录、更新日志复制到剪贴板；只有路径和版本，没有任务内容"));
+        diag.setOnAction(e -> copyDiagnostics(dataDir));
+        Button issue = new Button("问题反馈");
+        issue.getStyleClass().add("btn-primary");
+        issue.setOnAction(e -> feedbackDialog(dataDir));
+        buttons.getChildren().addAll(issue, diag);
+
+        VBox box = new VBox(14, head, new javafx.scene.control.Separator(), rows, note, buttons);
+        box.setPadding(new Insets(22, 26, 20, 26));
+        box.getStyleClass().add("settings-card");
+
+        ScrollPane sp = new ScrollPane(box);
+        sp.setFitToWidth(true);
+        sp.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        sp.getStyleClass().add("edge-to-edge");
+        box.maxWidthProperty().bind(sp.widthProperty().subtract(24));
+        show(stage, sp);
+    }
+
+    /** 关于页一行：左边固定的栏目名，右边内容（可换行、可放链接）。 */
+    private static void row(javafx.scene.layout.GridPane g, int row, String key, Node value) {
+        Label k = new Label(key);
+        k.setStyle("-fx-text-fill: #6b7280;");
+        g.add(k, 0, row);
+        if (value instanceof Label l) {
+            l.setWrapText(true);
+            l.setMaxWidth(Double.MAX_VALUE);
+        }
+        if (value instanceof Region reg) {
+            reg.setMaxWidth(Double.MAX_VALUE);
+        }
+        javafx.scene.layout.GridPane.setHgrow(value, Priority.ALWAYS);
+        javafx.scene.layout.GridPane.setFillWidth(value, true);
+        g.add(value, 1, row);
     }
 
     // ---------------- 通用窗体 ----------------
@@ -245,6 +364,102 @@ public final class AboutWindow {
         Dialogs.info("这台机器打不开浏览器，地址是：\n" + url);
     }
 
+    /** 帮助 ▸ 关于我们 ▸ 问题反馈：三条反馈路径。 */
+    public static void openFeedback(Path dataDir) {
+        feedbackDialog(dataDir);
+    }
+
+    /**
+     * 问题反馈：不是所有人都有 GitHub 账号，所以给三条路，排在最前的是完全不需要注册的邮箱。
+     *
+     * <p>「用邮件反馈」会先把诊断信息放进剪贴板，再打开邮件客户端 —— mailto 的正文有长度上限，
+     * 直接把 40 行更新日志塞进 URL 会被截断，粘一次反而稳。
+     */
+    private static void feedbackDialog(Path dataDir) {
+        Stage stage = newStage(Dialogs.ownerWindow(), "问题反馈", 660, 470);
+
+        Label t = new Label("问题反馈");
+        t.getStyleClass().add("page-title");
+        Label sub = new Label("没有 GitHub 账号也能反馈：邮件最快，QQ 也行；GitHub Issue 只是多一个公开可追踪的地方。");
+        sub.getStyleClass().add("muted");
+        sub.setWrapText(true);
+
+        Label mailTitle = new Label("① 邮箱　" + SUPPORT_MAIL);
+        mailTitle.setStyle("-fx-font-weight: bold;");
+        Label mailBody = new Label("点「用邮件反馈」：程序先把版本、系统、数据目录、更新日志复制到剪贴板，"
+                + "再打开你的邮件客户端。你只要写清三件事 —— 点了什么、期望什么、实际什么，"
+                + "然后把剪贴板里的诊断信息粘在末尾发出去。附截图更好，直接拖进邮件。");
+        mailBody.getStyleClass().add("muted");
+        mailBody.setWrapText(true);
+
+        Label qqTitle = new Label("② QQ　" + SUPPORT_QQ);
+        qqTitle.setStyle("-fx-font-weight: bold;");
+        Label qqBody = new Label("直接加好友发消息，报错截图发原图（别用压缩过的转发图），能看清那行报错就够定位了。");
+        qqBody.getStyleClass().add("muted");
+        qqBody.setWrapText(true);
+
+        Label ghTitle = new Label("③ GitHub Issue（需要账号）");
+        ghTitle.setStyle("-fx-font-weight: bold;");
+        Hyperlink ghIssue = new Hyperlink(REPO_URL + "/issues");
+        ghIssue.setOnAction(e -> openUrl(REPO_URL + "/issues"));
+        Label ghBody = new Label("有 GitHub 账号的话优先发这里：能贴日志、能追进度，别人遇到同样问题也搜得到。没有账号不用注册也能用上面两种。");
+        ghBody.getStyleClass().add("muted");
+        ghBody.setWrapText(true);
+
+        VBox body = new VBox(6, mailTitle, mailBody, qqTitle, qqBody, ghTitle, ghBody, ghIssue);
+        body.setPadding(new Insets(8, 0, 0, 0));
+
+        Button mail = new Button("用邮件反馈");
+        mail.getStyleClass().add("btn-primary");
+        mail.setOnAction(e -> {
+            copyDiagnosticsQuietly(dataDir);
+            String subject = "[TaskFlow " + VERSION + "] 问题反馈";
+            String text = "现象（点了什么 / 期望什么 / 实际什么）：\n\n\n"
+                    + "复现步骤：\n1. \n2. \n\n"
+                    + "版本：" + VERSION + "　系统：" + System.getProperty("os.name", "?")
+                    + " " + System.getProperty("os.version", "?") + "\n"
+                    + "（诊断信息已复制到剪贴板，按 Ctrl+V 粘到这里）\n";
+            openUrl("mailto:" + SUPPORT_MAIL + "?subject=" + enc(subject) + "&body=" + enc(text));
+        });
+        Button copy = new Button("只复制诊断信息");
+        copy.getStyleClass().add("btn-ghost");
+        copy.setOnAction(e -> copyDiagnostics(dataDir));
+        HBox acts = new HBox(10, mail, copy);
+        acts.setAlignment(Pos.CENTER_LEFT);
+
+        Label tip = new Label("按 Esc 或点右上角 × 关闭本页。");
+        tip.getStyleClass().add("muted");
+        tip.setStyle("-fx-font-size: 11px;");
+
+        VBox box = new VBox(12, t, sub, new javafx.scene.control.Separator(), body, acts, tip);
+        box.setPadding(new Insets(20, 24, 18, 24));
+        box.getStyleClass().add("settings-card");
+
+        ScrollPane sp = new ScrollPane(box);
+        sp.setFitToWidth(true);
+        sp.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        sp.getStyleClass().add("edge-to-edge");
+        box.maxWidthProperty().bind(sp.widthProperty().subtract(24));
+        show(stage, sp);
+        Screenshot.captureWindow(stage, "taskflow.screenshot.feedback");
+    }
+
+    /** mailto 参数要按 UTF-8 百分号编码，否则中文标题在部分邮件客户端里会变成乱码。 */
+    private static String enc(String s) {
+        return java.net.URLEncoder.encode(s, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
+    /** 复制诊断信息但不弹提示（「用邮件反馈」里紧接着要开邮件客户端，多一个提示框反而碍事）。 */
+    private static void copyDiagnosticsQuietly(Path dataDir) {
+        try {
+            javafx.scene.input.ClipboardContent cc = new javafx.scene.input.ClipboardContent();
+            cc.putString(reportText(dataDir));
+            javafx.scene.input.Clipboard.getSystemClipboard().setContent(cc);
+        } catch (Exception ignored) {
+            // 复制不了也不影响发邮件，用户可以把现象说清楚
+        }
+    }
+
     /**
      * 把排查要用的东西拼成一段文本塞进剪贴板。
      *
@@ -252,6 +467,19 @@ public final class AboutWindow {
      * 目录、更新日志一次给全，粘贴即可，而且不含任何任务内容（只有路径和版本）。
      */
     private static void copyDiagnostics(Path dataDir) {
+        String text = reportText(dataDir);
+        try {
+            javafx.scene.input.ClipboardContent cc = new javafx.scene.input.ClipboardContent();
+            cc.putString(text);
+            javafx.scene.input.Clipboard.getSystemClipboard().setContent(cc);
+            Dialogs.info("诊断信息已复制到剪贴板（" + text.length() + " 字）。\n"
+                    + "粘到反馈里就行 —— 里面只有版本、路径和更新日志，没有任务内容。");
+        } catch (Exception e) {
+            Dialogs.info("复制到剪贴板失败，把下面这段发过来也一样：\n\n" + text);
+        }
+    }
+
+    private static String reportText(Path dataDir) {
         StringBuilder sb = new StringBuilder();
         sb.append("TaskFlow ").append(VERSION).append('\n');
         sb.append("时间: ").append(java.time.LocalDateTime.now()
@@ -268,15 +496,7 @@ public final class AboutWindow {
                 .append(tailOf(st.resolve("update-state.properties"), 40));
         sb.append("---- update.log（末尾 40 行）----\n")
                 .append(tailOf(st.resolve("update.log"), 40));
-        try {
-            javafx.scene.input.ClipboardContent cc = new javafx.scene.input.ClipboardContent();
-            cc.putString(sb.toString());
-            javafx.scene.input.Clipboard.getSystemClipboard().setContent(cc);
-            Dialogs.info("诊断信息已复制到剪贴板（" + sb.length() + " 字）。\n"
-                    + "粘到反馈里就行 —— 里面只有版本、路径和更新日志，没有任务内容。");
-        } catch (Exception e) {
-            Dialogs.info("复制到剪贴板失败，把下面这段发过来也一样：\n\n" + sb);
-        }
+        return sb.toString();
     }
 
     private static String tailOf(Path f, int lines) {

@@ -980,6 +980,22 @@ public final class Main extends Application {
             pt.play();
         }
 
+        // 仅自动化预览用：把「统计」下拉弹出来，供整屏截图
+        if (Boolean.getBoolean("taskflow.preview.statsMenu")) {
+            stage.setWidth(1360);
+            stage.setHeight(860);
+            stage.setX(0);
+            stage.setY(0);
+            javafx.animation.PauseTransition pt = new javafx.animation.PauseTransition(
+                    javafx.util.Duration.millis(1400));
+            pt.setOnFinished(e -> {
+                root.previewStatsMenu();
+                // 下拉是独立 popup 窗口，scene 快照拍不到，只能抓整屏
+                Screenshot.captureScreen(System.getProperty("taskflow.screenshot.statsmenu"), 1500);
+            });
+            pt.play();
+        }
+
         // 仅自动化预览用：把「备份还原」下拉弹出来，供整屏截图
         if (Boolean.getBoolean("taskflow.preview.backupMenu")) {
             stage.setWidth(1360);
@@ -1023,6 +1039,10 @@ public final class Main extends Application {
         if (Boolean.getBoolean("taskflow.preview.quick")) {
             javafx.application.Platform.runLater(root::previewQuickAdd);
         }
+        // 仅自动化预览用：走一遍「备份还原 ▸ 备份」的确认框（配 -Dtaskflow.screenshot.confirm）
+        if (Boolean.getBoolean("taskflow.preview.backupNow")) {
+            javafx.application.Platform.runLater(root::previewBackupNow);
+        }
         if ("calendar".equals(System.getProperty("taskflow.preview.page"))) {
             root.showCalendarPage();
         }
@@ -1034,6 +1054,19 @@ public final class Main extends Application {
         String previewFolder = System.getProperty("taskflow.preview.folder");
         if (previewFolder != null && !previewFolder.isBlank()) {
             root.selectFolder(Long.parseLong(previewFolder.trim()));
+        }
+
+        // 仅自动化预览用：启动后在任务列表顶栏填搜索词查一次（验证搜索能搜到已完成任务）
+        String previewListSearch = System.getProperty("taskflow.preview.listsearch");
+        if (previewListSearch != null && !previewListSearch.isBlank()) {
+            javafx.application.Platform.runLater(() -> root.previewSearch(previewListSearch));
+        }
+
+        // 仅自动化预览用：启动后点一次「我的」/「我发布的」快捷视图（验证不弹窗、直接查到自己）
+        String previewScope = System.getProperty("taskflow.preview.myscope");
+        if (previewScope != null && !previewScope.isBlank()) {
+            boolean byPub = "publisher".equalsIgnoreCase(previewScope.trim());
+            javafx.application.Platform.runLater(() -> root.previewMyScope(!byPub));
         }
 
         // 仅自动化预览用：启动后直接打开某条任务的详情弹窗
@@ -1078,7 +1111,7 @@ public final class Main extends Application {
             javafx.application.Platform.runLater(() -> com.taskflow.ui.Dialogs.newFolder(svc, true));
         }
 
-        // 仅自动化预览用：直接打开回收站
+        // 仅自动化预览用：直接切到回收站页（配合 -Dtaskflow.screenshot）
         if (Boolean.getBoolean("taskflow.preview.recycle")) {
             javafx.application.Platform.runLater(root::previewRecycle);
         }
@@ -1245,6 +1278,19 @@ public final class Main extends Application {
                     default -> com.taskflow.ui.AboutWindow.openManual(stage, paths.root());
                 }
             });
+        }
+
+        // 仅自动化预览用：直接把「关于我们」窗口挂出来截图（不依赖 preview.about 那条链）
+        if (System.getProperty("taskflow.screenshot.about") != null
+                && !Boolean.getBoolean("taskflow.preview.about")) {
+            javafx.application.Platform.runLater(
+                    () -> com.taskflow.ui.AboutWindow.openAbout(stage, paths.root()));
+        }
+
+        // 仅自动化预览用：直接弹「问题反馈」窗（配合 -Dtaskflow.screenshot.feedback）
+        if (Boolean.getBoolean("taskflow.preview.feedback")) {
+            javafx.application.Platform.runLater(
+                    () -> com.taskflow.ui.AboutWindow.openFeedback(paths.root()));
         }
 
         // 启动冒烟：逐页构建一遍，专抓“自检全过、一启动就崩”的界面层错误

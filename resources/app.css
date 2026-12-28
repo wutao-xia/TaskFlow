@@ -436,12 +436,6 @@
     -fx-border-width: 1 0 0 0;
 }
 
-/* 页脚中间的 QQ 标识 */
-.qq-badge {
-    -fx-padding: 0 2 0 2;
-    -fx-opacity: 0.9;
-}
-
 /* 页脚两个可点的提醒块：逾期 / 今日到期，点一下就是一次筛选 */
 .chip {
     -fx-background-radius: 9;
@@ -509,11 +503,6 @@
 }
 .global-search:focused {
     -fx-border-color: #2f6bff;
-}
-
-.qq-num {
-    -fx-text-fill: #64707f;
-    -fx-font-size: 11.5px;
 }
 
 .table-view {
