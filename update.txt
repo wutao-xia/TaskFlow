@@ -1,6 +1,6 @@
-version=0.0.2
-date=2026-12-25T08:47:14+08:00
-size=57973035
-sha256=6CF70E002ED250D709EBAB23F64F93F813B3DB771083B5377C5455D2B94A41EC
-url=https://github.com/wutao-xia/TaskFlow/releases/download/v0.0.2/TaskFlow-0.0.2-win-x64.zip
-notes=自动更新：启动自检、帮助菜单手动检查、下载后 SHA256 校验、装完自动导入更新前备份；帮助菜单精简为功能介绍/检查更新/关于我们；许可改用 Apache-2.0
+version=0.0.3
+date=2026-12-29T15:28:04+08:00
+size=57987942
+sha256=B4B73D2A9B18C3EFC32D53E0E81288C1BFBB474BAA864C69765B10C5064FFE42
+url=https://github.com/wutao-xia/TaskFlow/releases/download/v0.0.3/TaskFlow-0.0.3-win-x64.zip
+notes=修复关于弹窗关闭后主窗被反复撑宽；任务组名与任务标题允许重名；双击任务组跳转该组任务列表；任务组筛选框加宽；全部视图纳入已完成；回收站菜单位置后移
