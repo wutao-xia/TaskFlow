@@ -51,13 +51,13 @@ import java.util.Map;
 public final class AboutWindow {
 
     /** 版本号：只改这里一处 —— 标题栏、关于页、jpackage 的 --app-version、更新检查全从这里取。 */
-    public static final String VERSION = "0.0.2";
+    public static final String VERSION = "0.0.3";
 
     /** 开源仓库。 */
     public static final String REPO_URL = "https://github.com/wutao-xia/TaskFlow";
 
-    /** 当前版本的发布日（跟 update.txt 里 v0.0.2 的发布日一致）。 */
-    public static final String RELEASE_DATE = "2026-12-25";
+    /** 当前版本的发布日（跟 update.txt 里 v0.0.3 的发布日一致）。 */
+    public static final String RELEASE_DATE = "2026-12-29";
 
     /** Gitee 镜像：还没开通，留空表示占位，开通后把地址填进来即可。 */
     public static final String GITEE_URL = "";
