@@ -36,7 +36,8 @@ public final class Migrator {
             "/migrations/015_round_aborted.sql",
             "/migrations/016_neutral_wording.sql",
             "/migrations/017_wait_handover.sql",
-            "/migrations/018_wait_submit_back.sql"
+            "/migrations/018_wait_submit_back.sql",
+            "/migrations/019_folder_name_nonunique.sql"
     };
 
     private final Db db;

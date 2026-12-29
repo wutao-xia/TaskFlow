@@ -209,6 +209,8 @@ public final class MainWindow extends BorderPane {
     private boolean fillingFilters;
     /** 批量改控件（如“清除”）时挡住排序/含已完成触发的重复查询。 */
     private boolean suppressReload;
+    /** 用户是否主动提交过筛选（经 applyQuery）。首屏/数据刷新不算，用于默认视图仍隐藏已完成。 */
+    private boolean queryTouched;
 
     private String currentStatus = ALL;
     private long currentFolderId = 0;
@@ -589,8 +591,8 @@ public final class MainWindow extends BorderPane {
             e.consume();
         });
 
-        menuBar = new javafx.scene.layout.HBox(2, navFolders, navTasks, navRecycle,
-                navCalendar, navTimeline, navStats, navSettings, navBackup, navHelp);
+        menuBar = new javafx.scene.layout.HBox(2, navFolders, navTasks,
+                navCalendar, navTimeline, navStats, navSettings, navBackup, navRecycle, navHelp);
         menuBar.setAlignment(Pos.CENTER_LEFT);
         menuBar.getStyleClass().add("app-menu");
         menuBar.setMaxWidth(Region.USE_PREF_SIZE);
@@ -1461,19 +1463,22 @@ public final class MainWindow extends BorderPane {
         fEmptyBox.setMaxWidth(Double.MAX_VALUE);
         folderTable.setPlaceholder(fEmptyBox);
         folderTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
+        // Region 的 maxWidth 默认等于它自己的 prefWidth，而表格容器的 prefWidth 又是由表格算出来的
+        // —— 「容器宽 = 表格宽、表格宽 = 容器宽」互相咬住，宽度被钉死；窗口拉宽不跟、缩窄顶出错位。
+        folderTable.setMaxWidth(Double.MAX_VALUE);
         folderTable.setFixedCellSize(rowH);
         // 批量操作要靠多选，JavaFX 默认是单选：不显式打开，Ctrl+点击也只会挪走选中行
         folderTable.getSelectionModel().setSelectionMode(
                 javafx.scene.control.SelectionMode.MULTIPLE);
         folderTable.setRowFactory(tv -> {
             TableRow<Model.Folder> row = new TableRow<>();
-            // 双击 = 查看；编辑/删除/标记都在右键菜单里，详情弹窗里也能直接改
+            // 双击 = 跳到任务列表并筛选该组全部任务（含已完成）；查看详情走右键菜单
             row.setOnMouseClicked(ev -> {
                 if (ev.getClickCount() == 2 && !row.isEmpty()) {
-                    Dialogs.viewFolder(svc, row.getItem(), () -> {
-                        reloadFolders();
-                        reload();
-                    });
+                    Model.Folder f = row.getItem();
+                    if (f != null) {
+                        jumpToFolderTasks(f.id(), true);
+                    }
                 }
             });
             row.itemProperty().addListener((o, a, f) ->
@@ -1653,6 +1658,7 @@ public final class MainWindow extends BorderPane {
         javafx.scene.layout.Pane fw = new javafx.scene.layout.Pane(folderTable);
         fw.getStyleClass().add("table-card");
         fw.setMinWidth(0);
+        fw.setMaxWidth(Double.MAX_VALUE);
         fw.setMaxHeight(Double.MAX_VALUE);
         javafx.scene.shape.Rectangle fclip = new javafx.scene.shape.Rectangle();
         fclip.widthProperty().bind(fw.widthProperty());
@@ -1668,6 +1674,9 @@ public final class MainWindow extends BorderPane {
                 h = avail;
             }
             folderTable.resizeRelocate(0, 0, fw.getWidth(), h);
+            // 显式把首选宽度钉到容器宽度：否则 Pane 下一轮布局会拿「列宽之和」当表格宽度，
+            // 表格首选宽度顶满根节点、超过窗口，弹窗关闭触发重排时把窗口撑宽、右侧留白，且不自己恢复。
+            folderTable.setPrefWidth(fw.getWidth());
             folderTable.setMinHeight(h);
             folderTable.setPrefHeight(h);
             folderTable.setMaxHeight(h);
@@ -2509,9 +2518,9 @@ public final class MainWindow extends BorderPane {
 
         Label folderLabel = filterLabel(terms.folder());
         lblFolder = folderLabel;
-        folderFilter.setPrefWidth(118);
-        folderFilter.setMinWidth(110);
-        folderFilter.setMaxWidth(230);
+        folderFilter.setPrefWidth(177);
+        folderFilter.setMinWidth(165);
+        folderFilter.setMaxWidth(345);
 
         // 窗口拉宽时条件往后撑、铺满整行（不换行）；到了上限多出来的都给“任务名称”
         HBox.setHgrow(searchField, Priority.ALWAYS);
@@ -5126,7 +5135,7 @@ public final class MainWindow extends BorderPane {
                 dateOrEmpty(dateTo),
                 status,
                 folderId,
-                showDone.isSelected() || searchActive,
+                showDone.isSelected() || searchActive || (queryTouched && status.isBlank()),
                 order,
                 asc,
                 category,
@@ -5209,6 +5218,7 @@ public final class MainWindow extends BorderPane {
 
     /** 查询按钮 / 输入框回车：先去掉首尾空格并回写，再重新查。 */
     private void applyQuery() {
+        queryTouched = true;
         trimTaskInputs();
         markInvalid(dateFrom);
         markInvalid(dateTo);
@@ -5316,6 +5326,7 @@ public final class MainWindow extends BorderPane {
             showDone.setSelected(false);
             onlyOverdue.setSelected(false);
             noPlanOnly.setSelected(false);
+            queryTouched = false;
             branchFilter.getSelectionModel().selectFirst();
             sortOrder = "created";
             sortAsc = false;
